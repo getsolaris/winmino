@@ -17,14 +17,15 @@ Last verified: `2026-12-18` (macOS primary target)
 | `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings` | **PASS** | 0 warnings |
 | `cargo fmt --manifest-path src-tauri/Cargo.toml --check` | **PASS** | Clean formatting |
 | `npx tsc --noEmit && pnpm build` | **PASS** | 0 type errors, Vite bundle built cleanly |
-| Windows target (`platform/windows.rs`) | **UNVERIFIED ON HOST** | Statically reviewed only; not compiled on macOS host |
+| GitHub Actions `CI` & `Release` (`macos-latest`, `windows-latest`) | **PASS** | `CI` green on `main` (`ef573f2`); `Release` built & published `Winmino v0.1.0` (macOS arm64/x64 + Windows x64) |
+| Windows runtime (`platform/windows.rs`) | **UNVERIFIED ON HOST** | Compiles, lints, and passes unit tests in Windows CI; live HiDPI/DWM runtime behavior not yet tested on a Windows host |
 
-### Shipped Capabilities (v0.2)
+### Shipped Capabilities (`v0.1.0`)
 - Transparent macOS click-through overlay with CoreGraphics window ledge detection and Z-order clipping.
 - Configurable placement trigger hotkey (`⌃⌥` default, `⌥`, `⌃⇧`, `⌘⌥`, `⌘⇧D` toggle-only) with conflict-free erase modifier and JSON persistence in app data dir.
 - Native macOS menubar popover (`data-theme` + `prefers-color-scheme` live system light/dark sync, templated animated tray icon across all states, 2-tab domino/gadget swatch picker, JSON EN/KO i18n defaulting to English) and minimal overlay HUD.
 - 3 domino types (`Classic`, `HeavySteel`, `LightNeon`) + 4 Rube Goldberg physics gadgets (`Marble`, `Ramp`, `Trampoline`, `Seesaw`), direction flip (`R` / wheel), parabolic trajectory preview, procedural Web Audio sounds, and unified Snapshot/Replay.
-- GitHub Actions CI (`ci.yml`) & multi-OS Release (`release.yml`: macOS Apple Silicon/Intel + Windows x64) with `tauri-plugin-updater` / `tauri-plugin-process` in-app auto-updates (`src/updater.ts`, `scripts/release.mjs`, `docs/RELEASE.md`).
+- GitHub Actions CI (`ci.yml`) & multi-OS Release (`release.yml`: macOS Apple Silicon/Intel + Windows x64) with `tauri-plugin-updater` / `tauri-plugin-process` in-app auto-updates (`src/updater.ts`, `scripts/release.mjs`, `docs/RELEASE.md`); `v0.1.0` published as latest GitHub Release.
 
 ---
 
@@ -36,7 +37,6 @@ Last verified: `2026-12-18` (macOS primary target)
 | Overlay `R` key focus on macOS | Medium | `overlay` window has `"focus": false` in `src-tauri/tauri.conf.json`, so `window.addEventListener("keydown")` in `src/overlay.ts` only fires if the overlay webview has focus. Mouse wheel and popover `→/←` button always work. | Add a backend key poll or global shortcut / click-to-focus option if keyboard `R` must work while unfocused. |
 | Standalone WebView vibrancy | Low | CSS `backdrop-filter` in `src/popover.css` and `index.html` blurs internal DOM only, not desktop windows behind the Tauri WebView. | Wire `window-vibrancy` / `NSVisualEffectView` if true desktop translucency is desired. |
 | Display hot-plug resize | Low | `configure_overlay_window` in `src-tauri/src/lib.rs` runs only at startup; display resolution changes require restart. | Re-apply overlay bounds in `spawn_simulation_loop` when `primary_display_bounds()` changes. |
-| Repository VCS & updater signing key | Resolved | Git initialized on `main` (`getsolaris/winmino`), updater `pubkey` configured in `src-tauri/tauri.conf.json`, and `TAURI_SIGNING_PRIVATE_KEY` registered in GitHub Actions Secrets. | Cut releases via `pnpm release <version>` and `git push origin main --follow-tags`. |
 
 ---
 

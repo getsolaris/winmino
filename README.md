@@ -151,6 +151,6 @@ winmino/
 | Update overlay rendering, HUD, or trajectory preview | `src/overlay.ts`, `index.html`, `src/types.ts` | `npx tsc --noEmit && pnpm build` |
 | Update procedural Web Audio sounds | `src/audio.ts` | `npx tsc --noEmit && pnpm build` |
 | Update menubar popover UI, i18n, theme sync, or tray icon | `popover.html`, `src/popover.css`, `src/popover.ts`, `src/i18n.ts`, `src/theme.ts`, `src/locales/`, `src-tauri/src/tray.rs`, `src-tauri/tauri.conf.json` | `npx tsc --noEmit && pnpm build` |
-| Configure releases, GitHub Actions, or in-app auto-updater | `.github/workflows/release.yml`, `.github/workflows/ci.yml`, `scripts/release.mjs`, `src/updater.ts`, `docs/RELEASE.md`, `src-tauri/tauri.conf.json` | `pnpm release 0.2.0 --dry-run` & `cargo test --manifest-path src-tauri/Cargo.toml` |
+| Configure releases, GitHub Actions, or in-app auto-updater | `.github/workflows/release.yml`, `.github/workflows/ci.yml`, `scripts/release.mjs`, `src/updater.ts`, `docs/RELEASE.md`, `src-tauri/tauri.conf.json`, `src-tauri/capabilities/default.json` | `pnpm release 0.2.0 --dry-run` & `cargo test --manifest-path src-tauri/Cargo.toml` |
 | Check current health, blockers, or delete-zone | `docs/STATUS.md` | Compare claims against `cargo test`, `clippy`, `pnpm build` |
 | Review past design decisions & removals | `docs/DECISIONS.md` | Cross-check referenced source files |

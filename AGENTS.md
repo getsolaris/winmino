@@ -30,7 +30,7 @@ Documents in `README.md` and `docs/` are **not** loaded automatically by a hook.
 
 ## Project Engineering Rules
 
-- **Frontend / Backend IPC symmetry**: Keep `PlaceableKind`, `TriggerHotkey`, `GravityPreset`, `WindowMotionMode`, `FramePayload`, `UiStatus`, and geometry constants (`PIXELS_PER_METER`, `RAMP_TILT_RAD`, `SEESAW_FULCRUM_HEIGHT_PX`, trampoline launch velocities) in lockstep between `src-tauri/src/models.rs` / `physics.rs` and `src/types.ts` / `overlay.ts`.
+- **Frontend / Backend IPC symmetry**: Keep `PlaceableKind`, `TriggerHotkey`, `GravityPreset`, `WindowMotionMode`, `AppLanguage`, `SystemTheme`, `FramePayload`, `UiStatus`, and geometry constants (`PIXELS_PER_METER`, `RAMP_TILT_RAD`, `SEESAW_FULCRUM_HEIGHT_PX`, trampoline launch velocities) in lockstep between `src-tauri/src/models.rs` / `physics.rs` / `platform/mod.rs` and `src/types.ts` / `overlay.ts`.
 - **Native macOS UI restraint**: Keep the menubar popover and overlay HUD aligned with native macOS styling (`prefers-color-scheme`, single system accent, 1px hairline dividers, compact SF Pro typography). Do not reintroduce dark-navy glassmorphism, gradient pill badges, or neon borders (see `docs/STATUS.md` Delete-Zone).
 - **Cursor pass-through safety**: Never persist `placement_mode: true` across launches; `settings.rs` must always reset `placement_mode` to `false` on load/save.
 - **Physics & Input safety**: Validate finite floats (`is_finite()`) at IPC boundaries, clean up paired Rapier bodies/anchors on erase/clear/replay, and preserve non-conflicting erase modifiers (`ControlShift` -> `Option` erase; all others -> `Shift` erase).

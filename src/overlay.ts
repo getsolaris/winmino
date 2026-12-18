@@ -23,6 +23,14 @@ const RAMP_BOTTOM_OFFSET_PX =
   (PLACEABLE_SPECS.ramp.height * 0.5) * Math.cos(RAMP_TILT_RAD);
 const TRAMPOLINE_LAUNCH_VX_PX = 4.2 * PIXELS_PER_METER;
 const TRAMPOLINE_LAUNCH_VY_PX = -6.8 * PIXELS_PER_METER;
+const PORTAL_EXIT_SPEED_PX = 3.8 * PIXELS_PER_METER;
+const PORTAL_PAIR_COLORS: Array<[string, string]> = [
+  ["#38bdf8", "#007aff"],
+  ["#c084fc", "#af52de"],
+  ["#4ade80", "#34c759"],
+  ["#fbbf24", "#ff9500"],
+];
+const CONFETTI_COLORS = ["#007aff", "#34c759", "#ff9500", "#ff3b30", "#af52de", "#ffcc00"];
 
 interface Particle {
   x: number;
@@ -48,6 +56,9 @@ const ctx = canvas.getContext("2d")!;
 const hudEl = document.getElementById("hud") as HTMLDivElement;
 const hudLabelEl = document.getElementById("hud-label") as HTMLSpanElement;
 const hudHintEl = document.getElementById("hud-hint") as HTMLSpanElement;
+const goalToastEl = document.getElementById("goal-toast") as HTMLDivElement;
+const goalToastTitleEl = document.getElementById("goal-toast-title") as HTMLSpanElement;
+const goalToastMetaEl = document.getElementById("goal-toast-meta") as HTMLSpanElement;
 
 const audio = new DominoAudio();
 const particles: Particle[] = [];
@@ -63,6 +74,8 @@ let rightDragStart: { x: number; y: number } | null = null;
 let lastWheelFlipAt = 0;
 let lastEraseAt = 0;
 let canvasDirty = true;
+let lastGoalSeq = 0;
+let goalToastHideTimer: number | null = null;
 
 function resetInteractionState(): void {
   draggingPlace = false;
@@ -70,6 +83,18 @@ function resetInteractionState(): void {
   lastPlacedPos = null;
   rightDragStart = null;
   pointer.inside = false;
+}
+
+function displayOrigin(): { x: number; y: number } {
+  return {
+    x: latestFrame?.display_origin_x ?? 0,
+    y: latestFrame?.display_origin_y ?? 0,
+  };
+}
+
+function toWorldPoint(clientX: number, clientY: number): { x: number; y: number } {
+  const origin = displayOrigin();
+  return { x: clientX + origin.x, y: clientY + origin.y };
 }
 
 function resizeCanvas(): void {
@@ -200,6 +225,60 @@ function computePreviewPlacement(
     };
   }
 
+  if (kind === "spinner") {
+    let bestLedge: { dy: number; ledge: Ledge } | null = null;
+    for (const ledge of frame.ledges) {
+      if (x < ledge.x1 + 12 || x > ledge.x2 - 12) continue;
+      const dy = Math.abs(y - (ledge.y - spec.height * 0.5 - 6));
+      if (dy <= 28 && (!bestLedge || dy < bestLedge.dy)) {
+        bestLedge = { dy, ledge };
+      }
+    }
+    if (bestLedge) {
+      return {
+        x,
+        y: bestLedge.ledge.y - spec.height * 0.5 - 6,
+        angle: 0,
+        direction: dir,
+        ledge: bestLedge.ledge,
+      };
+    }
+    return { x, y, angle: 0, direction: dir };
+  }
+
+  if (kind === "portal") {
+    let bestLedge: { dy: number; ledge: Ledge } | null = null;
+    for (const ledge of frame.ledges) {
+      if (x < ledge.x1 + 12 || x > ledge.x2 - 12) continue;
+      const dy = Math.abs(y - ledge.y);
+      if (dy <= 34 && (!bestLedge || dy < bestLedge.dy)) {
+        bestLedge = { dy, ledge };
+      }
+    }
+    if (bestLedge) {
+      return {
+        x,
+        y: bestLedge.ledge.y - spec.height * 0.5 - 4,
+        angle: 0,
+        direction: dir,
+        ledge: bestLedge.ledge,
+      };
+    }
+    return { x, y, angle: 0, direction: dir };
+  }
+
+  if (kind === "goal_bell") {
+    const snap = findSnapLedge(x, y, 17, 26, frame.ledges);
+    if (!snap) return null;
+    return {
+      x: snap.x,
+      y: snap.ledge.y - spec.height * 0.5 - 0.5,
+      angle: 0,
+      direction: dir,
+      ledge: snap.ledge,
+    };
+  }
+
   if (kind === "marble") {
     const surface = findSnapGadgetSurface(x, y, MARBLE_RADIUS_PX, true, frame.dominoes);
     if (surface) {
@@ -236,6 +315,52 @@ function isEraseAction(e: PointerEvent, frame: FramePayload): boolean {
     return e.altKey;
   }
   return e.shiftKey || frame.erase_mode;
+}
+
+function spawnGoalConfetti(x: number, y: number): void {
+  const count = 28;
+  for (let i = 0; i < count; i++) {
+    const angle = -Math.PI * 0.1 - Math.random() * Math.PI * 0.8;
+    const speed = 90 + Math.random() * 190;
+    particles.push({
+      x,
+      y: y - 10,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 40,
+      life: 0,
+      maxLife: 0.75 + Math.random() * 0.45,
+      size: 2.6 + Math.random() * 2.4,
+      color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+    });
+  }
+}
+
+function showGoalToast(frame: FramePayload): void {
+  const stats = frame.run_stats;
+  if (!stats) return;
+  const lang = normalizeLanguage(frame.language);
+  const messages = getMessages(lang);
+  goalToastTitleEl.textContent = messages.hud.goalReached;
+  goalToastMetaEl.textContent = interpolate(messages.hud.goalMeta, {
+    fallen: stats.fallen_count,
+    seconds: stats.chain_elapsed_secs.toFixed(1),
+  });
+  goalToastEl.classList.add("visible");
+  if (goalToastHideTimer !== null) {
+    window.clearTimeout(goalToastHideTimer);
+  }
+  goalToastHideTimer = window.setTimeout(() => {
+    goalToastEl.classList.remove("visible");
+    goalToastHideTimer = null;
+  }, 4200);
+}
+
+function hideGoalToast(): void {
+  if (goalToastHideTimer !== null) {
+    window.clearTimeout(goalToastHideTimer);
+    goalToastHideTimer = null;
+  }
+  goalToastEl.classList.remove("visible");
 }
 
 function spawnImpactParticles(
@@ -277,15 +402,8 @@ async function tryPlace(x: number, y: number): Promise<boolean> {
 
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
-window.addEventListener("keydown", (e) => {
-  if (!latestFrame?.interactive || e.repeat) return;
-  // Support R key even when trigger hotkeys (Control/Option/Shift) or Korean IME are active,
-  // while avoiding collision with Cmd+Shift+R (global Replay shortcut).
-  if (e.code === "KeyR" && !(e.metaKey && e.shiftKey)) {
-    e.preventDefault();
-    invoke("flip_placement_direction").catch(() => {});
-  }
-});
+// Direction flip via `R` is handled in the Rust simulation loop via OS key-state polling
+// so it works reliably even when the click-through overlay webview is unfocused.
 
 window.addEventListener(
   "wheel",
@@ -310,7 +428,8 @@ window.addEventListener("blur", resetInteractionState);
 window.addEventListener("pointercancel", resetInteractionState);
 
 canvas.addEventListener("pointermove", (e) => {
-  pointer = { x: e.clientX, y: e.clientY, inside: true };
+  const world = toWorldPoint(e.clientX, e.clientY);
+  pointer = { x: world.x, y: world.y, inside: true };
   if (!latestFrame?.interactive) return;
 
   if ((e.buttons & 1) === 0) {
@@ -325,14 +444,14 @@ canvas.addEventListener("pointermove", (e) => {
     const now = performance.now();
     if (now - lastEraseAt >= 24) {
       lastEraseAt = now;
-      invoke("erase_at", { x: e.clientX, y: e.clientY }).catch(() => {});
+      invoke("erase_at", { x: world.x, y: world.y }).catch(() => {});
     }
     return;
   }
 
   if (draggingPlace && lastPlacedPos && !isGadgetKind(latestFrame.selected_kind)) {
     const spec = PLACEABLE_SPECS[latestFrame.selected_kind];
-    const preview = computePreviewPlacement(e.clientX, e.clientY, latestFrame);
+    const preview = computePreviewPlacement(world.x, world.y, latestFrame);
     if (!preview) return;
 
     const dx = preview.x - lastPlacedPos.x;
@@ -340,17 +459,18 @@ canvas.addEventListener("pointermove", (e) => {
     const dist = Math.hypot(dx, dy);
     if (dist >= spec.autoSpacing) {
       lastPlacedPos = { x: preview.x, y: preview.y };
-      void tryPlace(e.clientX, e.clientY);
+      void tryPlace(world.x, world.y);
     }
   }
 });
 
 canvas.addEventListener("pointerdown", (e) => {
   if (!latestFrame?.interactive) return;
-  pointer = { x: e.clientX, y: e.clientY, inside: true };
+  const world = toWorldPoint(e.clientX, e.clientY);
+  pointer = { x: world.x, y: world.y, inside: true };
 
   if (e.button === 2) {
-    rightDragStart = { x: e.clientX, y: e.clientY };
+    rightDragStart = { x: world.x, y: world.y };
     return;
   }
 
@@ -359,15 +479,15 @@ canvas.addEventListener("pointerdown", (e) => {
   if (isEraseAction(e, latestFrame)) {
     draggingErase = true;
     lastEraseAt = performance.now();
-    invoke("erase_at", { x: e.clientX, y: e.clientY }).catch(() => {});
+    invoke("erase_at", { x: world.x, y: world.y }).catch(() => {});
     return;
   }
 
-  const preview = computePreviewPlacement(e.clientX, e.clientY, latestFrame);
+  const preview = computePreviewPlacement(world.x, world.y, latestFrame);
   if (preview) {
     draggingPlace = !isGadgetKind(latestFrame.selected_kind);
     lastPlacedPos = { x: preview.x, y: preview.y };
-    void tryPlace(e.clientX, e.clientY);
+    void tryPlace(world.x, world.y);
   } else {
     draggingPlace = false;
     lastPlacedPos = null;
@@ -377,7 +497,8 @@ canvas.addEventListener("pointerdown", (e) => {
 window.addEventListener("pointerup", (e) => {
   if (e.button === 2) {
     if (rightDragStart) {
-      const dx = e.clientX - rightDragStart.x;
+      const world = toWorldPoint(e.clientX, e.clientY);
+      const dx = world.x - rightDragStart.x;
       const dirX = Math.abs(dx) > 6 ? Math.sign(dx) : 1;
       invoke("push_at", { x: rightDragStart.x, y: rightDragStart.y, dirX }).catch(() => {});
       rightDragStart = null;
@@ -698,6 +819,235 @@ function drawSeesaw(d: DominoRenderState, alpha = 1): void {
   ctx.restore();
 }
 
+function drawSpinner(d: DominoRenderState, alpha = 1): void {
+  const halfSpan = d.width * 0.5;
+  const bladeHalfH = 4;
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(d.x, d.y);
+  ctx.rotate(d.angle);
+
+  ctx.shadowColor = "rgba(0, 0, 0, 0.24)";
+  ctx.shadowBlur = 5;
+  ctx.shadowOffsetY = 2;
+
+  const gradH = ctx.createLinearGradient(0, -bladeHalfH, 0, bladeHalfH);
+  gradH.addColorStop(0, "#f1f5f9");
+  gradH.addColorStop(1, "#94a3b8");
+
+  drawRoundedRect(ctx, -halfSpan, -bladeHalfH, d.width, bladeHalfH * 2, 3);
+  ctx.fillStyle = gradH;
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = "#475569";
+  ctx.stroke();
+
+  const gradV = ctx.createLinearGradient(-bladeHalfH, 0, bladeHalfH, 0);
+  gradV.addColorStop(0, "#f1f5f9");
+  gradV.addColorStop(1, "#94a3b8");
+  drawRoundedRect(ctx, -bladeHalfH, -halfSpan, bladeHalfH * 2, d.width, 3);
+  ctx.fillStyle = gradV;
+  ctx.fill();
+  ctx.stroke();
+
+  // Accent tips on each blade so rotation reads clearly
+  ctx.fillStyle = "#007aff";
+  ctx.fillRect(-halfSpan + 2, -bladeHalfH + 1.5, 6, bladeHalfH * 2 - 3);
+  ctx.fillRect(halfSpan - 8, -bladeHalfH + 1.5, 6, bladeHalfH * 2 - 3);
+  ctx.fillRect(-bladeHalfH + 1.5, -halfSpan + 2, bladeHalfH * 2 - 3, 6);
+  ctx.fillRect(-bladeHalfH + 1.5, halfSpan - 8, bladeHalfH * 2 - 3, 6);
+
+  // Center pivot hub
+  ctx.fillStyle = "#334155";
+  ctx.strokeStyle = "#f8fafc";
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.arc(0, 0, 5.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+function drawPortal(d: DominoRenderState, alpha = 1, interactive = false): void {
+  const rx = d.width * 0.44;
+  const ry = d.height * 0.48;
+  const dir = (d.direction ?? 1) < 0 ? -1 : 1;
+  const bounce = Math.max(0, Math.min(1, d.bounce ?? 0));
+  const paired = d.pair_id !== null && d.pair_id !== undefined;
+  const [cLight, cDark] = paired
+    ? PORTAL_PAIR_COLORS[(d.pair_id ?? 0) % PORTAL_PAIR_COLORS.length]
+    : ["#94a3b8", "#64748b"];
+  const pulseScale = 1 + Math.sin(bounce * Math.PI) * 0.22;
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(d.x, d.y);
+  ctx.scale(pulseScale, pulseScale);
+
+  // Soft vortex fill
+  const grad = ctx.createRadialGradient(0, 0, 2, 0, 0, ry);
+  grad.addColorStop(0, "rgba(255, 255, 255, 0.85)");
+  grad.addColorStop(0.45, cLight);
+  grad.addColorStop(1, cDark);
+
+  ctx.shadowColor = paired ? cDark : "rgba(0,0,0,0.2)";
+  ctx.shadowBlur = bounce > 0.05 ? 16 : 8;
+
+  ctx.beginPath();
+  ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+  ctx.globalAlpha = alpha * (paired ? 0.34 : 0.2);
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  ctx.shadowBlur = 0;
+  ctx.globalAlpha = alpha;
+  ctx.lineWidth = 2.4;
+  ctx.strokeStyle = cDark;
+  if (!paired) {
+    ctx.setLineDash([4, 3]);
+  }
+  ctx.beginPath();
+  ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Inner bright ring
+  ctx.lineWidth = 1.1;
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.78)";
+  ctx.beginPath();
+  ctx.ellipse(0, 0, rx * 0.68, ry * 0.68, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Exit direction chevron
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 1.6;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(-dir * 3.5, -4);
+  ctx.lineTo(dir * 3.5, 0);
+  ctx.lineTo(-dir * 3.5, 4);
+  ctx.stroke();
+
+  if (interactive) {
+    ctx.strokeStyle = cDark;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(dir * (rx + 2), 0);
+    ctx.lineTo(dir * (rx + 12), 0);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+function drawPortalLinks(items: DominoRenderState[]): void {
+  const byPair = new Map<number, DominoRenderState[]>();
+  for (const item of items) {
+    if (item.kind !== "portal" || item.pair_id === null || item.pair_id === undefined) continue;
+    const list = byPair.get(item.pair_id) ?? [];
+    list.push(item);
+    byPair.set(item.pair_id, list);
+  }
+  ctx.save();
+  ctx.setLineDash([4, 5]);
+  ctx.lineWidth = 1.25;
+  for (const [pairId, portals] of byPair) {
+    if (portals.length < 2) continue;
+    const [, cDark] = PORTAL_PAIR_COLORS[pairId % PORTAL_PAIR_COLORS.length];
+    ctx.strokeStyle = cDark;
+    ctx.globalAlpha = 0.42;
+    ctx.beginPath();
+    ctx.moveTo(portals[0].x, portals[0].y);
+    ctx.lineTo(portals[1].x, portals[1].y);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawGoalBell(d: DominoRenderState, alpha = 1): void {
+  const hw = d.width * 0.5;
+  const hh = d.height * 0.5;
+  const bounce = Math.max(0, Math.min(1, d.bounce ?? 0));
+  const sway = Math.sin(bounce * Math.PI * 5) * bounce * 0.28;
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(d.x, d.y);
+
+  // Subtle acoustic ring wave when struck
+  if (bounce > 0.04) {
+    const waveR = 16 + (1 - bounce) * 26;
+    ctx.save();
+    ctx.strokeStyle = `rgba(245, 158, 11, ${(bounce * 0.72).toFixed(2)})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, -4, waveR, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Stand base & arch frame
+  ctx.fillStyle = "#3f3f46";
+  ctx.strokeStyle = "#18181b";
+  ctx.lineWidth = 1;
+  drawRoundedRect(ctx, -hw + 2, hh - 6, d.width - 4, 6, 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.strokeStyle = "#52525b";
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(-hw + 6, hh - 6);
+  ctx.lineTo(-hw + 6, -hh + 10);
+  ctx.quadraticCurveTo(-hw + 6, -hh + 2, 0, -hh + 2);
+  ctx.quadraticCurveTo(hw - 6, -hh + 2, hw - 6, -hh + 10);
+  ctx.lineTo(hw - 6, hh - 6);
+  ctx.stroke();
+
+  // Swinging golden bell body suspended from arch top
+  ctx.save();
+  ctx.translate(0, -hh + 6);
+  ctx.rotate(sway);
+
+  ctx.shadowColor = bounce > 0.05 ? "rgba(245, 158, 11, 0.5)" : "rgba(0, 0, 0, 0.25)";
+  ctx.shadowBlur = bounce > 0.05 ? 10 : 4;
+  ctx.shadowOffsetY = 1.5;
+
+  const grad = ctx.createLinearGradient(-10, 0, 10, 22);
+  grad.addColorStop(0, "#fef3c7");
+  grad.addColorStop(0.4, "#fbbf24");
+  grad.addColorStop(1, "#b45309");
+
+  ctx.beginPath();
+  ctx.moveTo(0, 1);
+  ctx.bezierCurveTo(7, 1, 8, 10, 11, 20);
+  ctx.lineTo(-11, 20);
+  ctx.bezierCurveTo(-8, 10, -7, 1, 0, 1);
+  ctx.closePath();
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = "#78350f";
+  ctx.stroke();
+
+  // Bell clapper
+  ctx.fillStyle = "#78350f";
+  ctx.beginPath();
+  ctx.arc(0, 22, 2.6, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+  ctx.restore();
+}
+
 function drawItem(d: DominoRenderState, alpha = 1, interactive = false): void {
   switch (d.kind) {
     case "marble":
@@ -711,6 +1061,15 @@ function drawItem(d: DominoRenderState, alpha = 1, interactive = false): void {
       break;
     case "seesaw":
       drawSeesaw(d, alpha);
+      break;
+    case "spinner":
+      drawSpinner(d, alpha);
+      break;
+    case "portal":
+      drawPortal(d, alpha, interactive);
+      break;
+    case "goal_bell":
+      drawGoalBell(d, alpha);
       break;
     default:
       drawDominoTile(d, alpha);
@@ -730,11 +1089,16 @@ function drawTrajectoryArc(
   const steps = 22;
   const dt = 0.048;
 
+  const origin = displayOrigin();
+  const minX = origin.x - 10;
+  const maxX = origin.x + window.innerWidth + 10;
+  const maxY = origin.y + window.innerHeight + 10;
+
   for (let i = 1; i <= steps; i++) {
     const t = i * dt;
     const px = startX + vx * t;
     const py = startY + vy * t + 0.5 * gravityPx * t * t;
-    if (py > window.innerHeight + 10 || px < -10 || px > window.innerWidth + 10) {
+    if (py > maxY || px < minX || px > maxX) {
       break;
     }
 
@@ -788,6 +1152,18 @@ function drawTrajectoryPreview(preview: PreviewPlacement, frame: FramePayload): 
       exitY,
       dir * exitSpeed * Math.cos(RAMP_TILT_RAD),
       exitSpeed * Math.sin(RAMP_TILT_RAD),
+      gravityPx,
+      frame.ledges
+    );
+    return;
+  }
+
+  if (kind === "portal") {
+    drawTrajectoryArc(
+      preview.x + dir * 24,
+      preview.y - 4,
+      dir * PORTAL_EXIT_SPEED_PX,
+      -48,
       gravityPx,
       frame.ledges
     );
@@ -964,9 +1340,17 @@ function renderLoop(ts: number): void {
   canvasDirty = true;
   ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
 
+  const origin = displayOrigin();
+  ctx.save();
+  ctx.translate(-origin.x, -origin.y);
+
   if (latestFrame) {
     if (latestFrame.interactive && latestFrame.show_window_guides) {
       drawWindowGuides(latestFrame.ledges);
+    }
+
+    if (latestFrame.interactive) {
+      drawPortalLinks(latestFrame.dominoes);
     }
 
     drawGhostPreview(latestFrame);
@@ -980,6 +1364,8 @@ function renderLoop(ts: number): void {
     updateAndDrawParticles(dt);
   }
 
+  ctx.restore();
+
   requestAnimationFrame(renderLoop);
 }
 
@@ -992,10 +1378,29 @@ listen<FramePayload>("winmino:frame", (event) => {
   }
   updateHud(frame);
 
+  if (frame.domino_count === 0) {
+    audio.resetMusicalScale();
+    hideGoalToast();
+  } else if (frame.run_stats && !frame.run_stats.goal_reached && lastGoalSeq > 0) {
+    // Replay or reset occurred
+    audio.resetMusicalScale();
+    hideGoalToast();
+  }
+
+  if (frame.run_stats && frame.run_stats.goal_reached && frame.run_stats.goal_reached_seq !== lastGoalSeq) {
+    lastGoalSeq = frame.run_stats.goal_reached_seq;
+    showGoalToast(frame);
+  }
+
+  const soundMode = frame.sound_mode ?? "realistic";
   for (const clack of frame.clacks) {
-    spawnImpactParticles(clack.x, clack.y, clack.intensity, clack.kind);
+    if (clack.kind === "goal_bell") {
+      spawnGoalConfetti(clack.x, clack.y);
+    } else {
+      spawnImpactParticles(clack.x, clack.y, clack.intensity, clack.kind);
+    }
     if (frame.sound_enabled) {
-      audio.playClack(clack.kind, clack.intensity, frame.sound_volume);
+      audio.playClack(clack.kind, clack.intensity, frame.sound_volume, soundMode);
     }
   }
 }).catch(() => {});

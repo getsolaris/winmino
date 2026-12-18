@@ -16,6 +16,7 @@ import {
   type AppLanguage,
   type GravityPreset,
   type PlaceableKind,
+  type SoundMode,
   type TriggerHotkey,
   type UiStatus,
   type WindowMotionMode,
@@ -36,6 +37,9 @@ const btnPlacement = document.getElementById("btn-placement") as HTMLButtonEleme
 const btnKnock = document.getElementById("btn-knock") as HTMLButtonElement;
 const btnReplay = document.getElementById("btn-replay") as HTMLButtonElement;
 const btnClear = document.getElementById("btn-clear") as HTMLButtonElement;
+const btnAutoFill = document.getElementById("btn-auto-fill") as HTMLButtonElement;
+const btnCopyCourse = document.getElementById("btn-copy-course") as HTMLButtonElement;
+const btnPasteCourse = document.getElementById("btn-paste-course") as HTMLButtonElement;
 const selHotkey = document.getElementById("sel-hotkey") as HTMLSelectElement;
 const gravityBtns = Array.from(
   document.querySelectorAll<HTMLButtonElement>("#gravity-seg button")
@@ -45,7 +49,14 @@ const motionBtns = Array.from(
 );
 const chkSound = document.getElementById("chk-sound") as HTMLInputElement;
 const rngVolume = document.getElementById("rng-volume") as HTMLInputElement;
+const soundModeBtns = Array.from(
+  document.querySelectorAll<HTMLButtonElement>("#sound-mode-seg button")
+);
+const chkAutoSlowMo = document.getElementById("chk-auto-slowmo") as HTMLInputElement;
 const chkGuides = document.getElementById("chk-guides") as HTMLInputElement;
+const webhookPortTag = document.getElementById("webhook-port-tag") as HTMLSpanElement;
+const btnCopyWebhook = document.getElementById("btn-copy-webhook") as HTMLButtonElement;
+const chkWebhook = document.getElementById("chk-webhook") as HTMLInputElement;
 const languageBtns = Array.from(
   document.querySelectorAll<HTMLButtonElement>("#language-seg button")
 );
@@ -185,6 +196,7 @@ function applyStatus(status: UiStatus): void {
   btnKnock.disabled = status.domino_count === 0;
   btnReplay.disabled = !status.can_replay;
   btnClear.disabled = status.domino_count === 0;
+  btnCopyCourse.disabled = status.domino_count === 0;
 
   const hotkey = status.settings.trigger_hotkey ?? "control_option";
   selHotkey.value = hotkey;
@@ -210,7 +222,34 @@ function applyStatus(status: UiStatus): void {
     rngVolume.value = String(Math.round(status.settings.sound_volume * 100));
   }
   rngVolume.disabled = !status.settings.sound_enabled;
+
+  const soundMode: SoundMode = status.settings.sound_mode ?? "realistic";
+  for (const btn of soundModeBtns) {
+    const active = btn.dataset.soundMode === soundMode;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", String(active));
+  }
+
+  chkAutoSlowMo.checked = status.settings.auto_slow_mo ?? true;
   chkGuides.checked = status.settings.show_window_guides;
+
+  const webhookPort = status.settings.webhook_port ?? 47821;
+  const webhookEnabled = status.settings.webhook_enabled ?? true;
+  chkWebhook.checked = webhookEnabled;
+  webhookPortTag.textContent = `:${webhookPort}`;
+  btnCopyWebhook.disabled = !webhookEnabled;
+}
+
+function flashButtonLabel(
+  btn: HTMLButtonElement,
+  tempText: string,
+  restoreText: () => string,
+  durationMs = 1400
+): void {
+  btn.textContent = tempText;
+  window.setTimeout(() => {
+    btn.textContent = restoreText();
+  }, durationMs);
 }
 
 for (const btn of tabBtns) {
@@ -252,6 +291,34 @@ btnReplay.addEventListener("click", async () => {
 btnClear.addEventListener("click", async () => {
   const status = await invoke<UiStatus>("clear_all");
   applyStatus(status);
+});
+
+btnAutoFill.addEventListener("click", async () => {
+  const status = await invoke<UiStatus>("auto_fill_ledges");
+  applyStatus(status);
+});
+
+btnCopyCourse.addEventListener("click", async () => {
+  const copy = getMessages(currentLanguage).actions;
+  try {
+    const json = await invoke<string>("export_course");
+    await navigator.clipboard.writeText(json);
+    flashButtonLabel(btnCopyCourse, copy.copied, () => getMessages(currentLanguage).actions.copyCourse);
+  } catch {
+    flashButtonLabel(btnCopyCourse, copy.invalid, () => getMessages(currentLanguage).actions.copyCourse);
+  }
+});
+
+btnPasteCourse.addEventListener("click", async () => {
+  const copy = getMessages(currentLanguage).actions;
+  try {
+    const json = await navigator.clipboard.readText();
+    const status = await invoke<UiStatus>("import_course", { json });
+    applyStatus(status);
+    flashButtonLabel(btnPasteCourse, copy.loaded, () => getMessages(currentLanguage).actions.pasteCourse);
+  } catch {
+    flashButtonLabel(btnPasteCourse, copy.invalid, () => getMessages(currentLanguage).actions.pasteCourse);
+  }
 });
 
 selHotkey.addEventListener("change", async () => {
@@ -308,6 +375,40 @@ window.addEventListener("blur", () => {
 chkGuides.addEventListener("change", async () => {
   const status = await invoke<UiStatus>("set_show_guides", { show: chkGuides.checked });
   applyStatus(status);
+});
+
+for (const btn of soundModeBtns) {
+  btn.addEventListener("click", async () => {
+    const mode = (btn.dataset.soundMode === "musical" ? "musical" : "realistic") as SoundMode;
+    const status = await invoke<UiStatus>("set_sound_mode", { mode });
+    applyStatus(status);
+  });
+}
+
+chkAutoSlowMo.addEventListener("change", async () => {
+  const status = await invoke<UiStatus>("set_auto_slow_mo", { enabled: chkAutoSlowMo.checked });
+  applyStatus(status);
+});
+
+chkWebhook.addEventListener("change", async () => {
+  const status = await invoke<UiStatus>("set_webhook_enabled", { enabled: chkWebhook.checked });
+  applyStatus(status);
+});
+
+btnCopyWebhook.addEventListener("click", async () => {
+  const port = currentStatus?.settings.webhook_port ?? 47821;
+  const cmd = `curl -s -X POST "http://127.0.0.1:${port}/trigger?auto=1"`;
+  const prefsCopy = getMessages(currentLanguage).prefs;
+  try {
+    await navigator.clipboard.writeText(cmd);
+    flashButtonLabel(
+      btnCopyWebhook,
+      prefsCopy.webhookCopied,
+      () => getMessages(currentLanguage).prefs.webhookCopy
+    );
+  } catch {
+    // Ignore clipboard rejection
+  }
 });
 
 for (const btn of languageBtns) {

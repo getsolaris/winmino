@@ -4,9 +4,11 @@ use std::sync::Mutex;
 use rapier2d::prelude::*;
 
 use crate::models::{
-    ClackEvent, DominoKind, DominoRenderState, GravityPreset, Ledge, PlaceableKind,
-    WindowMotionMode, PIXELS_PER_METER,
+    ClackEvent, CourseDocument, CourseItem, DominoKind, DominoRenderState, GravityPreset, Ledge,
+    PlaceableKind, RunStats, WindowMotionMode, COURSE_SCHEMA_VERSION, MAX_COURSE_ITEMS,
+    PIXELS_PER_METER,
 };
+use crate::platform::DisplayBounds;
 
 const LEDGE_HALF_THICKNESS_PX: f32 = 4.0;
 const SNAP_VERTICAL_TOLERANCE_PX: f32 = 85.0;
@@ -21,6 +23,11 @@ const MARBLE_PUSH_IMPULSE: f32 = 0.95;
 const TRAMPOLINE_LAUNCH_VY_MPS: f32 = -6.8;
 const TRAMPOLINE_LAUNCH_VX_MPS: f32 = 4.2;
 const TRAMPOLINE_COOLDOWN_SECS: f32 = 0.16;
+const PORTAL_COOLDOWN_SECS: f32 = 0.35;
+const PORTAL_MIN_EXIT_SPEED_MPS: f32 = 3.8;
+const PORTAL_EXIT_OFFSET_PX: f32 = 24.0;
+const AUTO_SLOWMO_DURATION_SECS: f32 = 0.45;
+const AUTO_SLOWMO_TIME_SCALE: f32 = 0.36;
 
 #[inline]
 fn to_meters(px: f32) -> f32 {
@@ -150,7 +157,13 @@ pub struct PhysicsWorld {
     simulation_started: bool,
     gravity_preset: GravityPreset,
     window_motion_mode: WindowMotionMode,
+    auto_slow_mo: bool,
+    highlight_slowmo_remaining: f32,
     trampoline_cooldowns: HashMap<(u64, u64), f32>,
+    portal_cooldowns: HashMap<(u64, u64), f32>,
+    goal_reached: bool,
+    goal_reached_seq: u32,
+    chain_elapsed_secs: f32,
 }
 
 impl PhysicsWorld {
@@ -181,12 +194,58 @@ impl PhysicsWorld {
             simulation_started: false,
             gravity_preset: GravityPreset::Earth,
             window_motion_mode: WindowMotionMode::Attach,
+            auto_slow_mo: false,
+            highlight_slowmo_remaining: 0.0,
             trampoline_cooldowns: HashMap::new(),
+            portal_cooldowns: HashMap::new(),
+            goal_reached: false,
+            goal_reached_seq: 0,
+            chain_elapsed_secs: 0.0,
         }
     }
 
     pub fn set_gravity(&mut self, preset: GravityPreset) {
         self.gravity_preset = preset;
+    }
+
+    pub fn set_auto_slow_mo(&mut self, enabled: bool) {
+        self.auto_slow_mo = enabled;
+        if !enabled {
+            self.highlight_slowmo_remaining = 0.0;
+        }
+    }
+
+    pub fn is_simulation_started(&self) -> bool {
+        self.simulation_started
+    }
+
+    pub fn run_stats(&self) -> RunStats {
+        let mut total_dominoes = 0usize;
+        let mut fallen_count = 0usize;
+        for entry in &self.items {
+            if entry.kind.as_domino().is_some() {
+                total_dominoes += 1;
+                if let Some(rb) = self.bodies.get(entry.body_handle) {
+                    if rb.rotation().angle().abs() >= 0.45 {
+                        fallen_count += 1;
+                    }
+                }
+            }
+        }
+        RunStats {
+            fallen_count,
+            total_dominoes,
+            chain_elapsed_secs: self.chain_elapsed_secs,
+            goal_reached: self.goal_reached,
+            goal_reached_seq: self.goal_reached_seq,
+            slowmo_active: self.highlight_slowmo_remaining > 0.0,
+        }
+    }
+
+    fn trigger_highlight_slowmo(&mut self) {
+        if self.auto_slow_mo && self.gravity_preset != GravityPreset::SlowMo {
+            self.highlight_slowmo_remaining = AUTO_SLOWMO_DURATION_SECS;
+        }
     }
 
     pub fn set_window_motion_mode(&mut self, mode: WindowMotionMode) {
@@ -234,7 +293,12 @@ impl PhysicsWorld {
                     continue;
                 };
                 let should_move = match entry.kind {
-                    PlaceableKind::Ramp | PlaceableKind::Trampoline | PlaceableKind::Seesaw => true,
+                    PlaceableKind::Ramp
+                    | PlaceableKind::Trampoline
+                    | PlaceableKind::Seesaw
+                    | PlaceableKind::Spinner
+                    | PlaceableKind::Portal
+                    | PlaceableKind::GoalBell => true,
                     PlaceableKind::Marble => !self.simulation_started,
                     PlaceableKind::Classic
                     | PlaceableKind::HeavySteel
@@ -472,7 +536,13 @@ impl PhysicsWorld {
 
                 let min_sep_x = width_px * 1.25;
                 let overlaps = self.items.iter().any(|entry| {
-                    if matches!(entry.kind, PlaceableKind::Seesaw | PlaceableKind::Ramp) {
+                    if matches!(
+                        entry.kind,
+                        PlaceableKind::Seesaw
+                            | PlaceableKind::Ramp
+                            | PlaceableKind::Spinner
+                            | PlaceableKind::Portal
+                    ) {
                         return false;
                     }
                     let (ew, eh) = entry.kind.dimensions_px();
@@ -516,7 +586,13 @@ impl PhysicsWorld {
                 };
 
                 let overlaps = self.items.iter().any(|entry| {
-                    if matches!(entry.kind, PlaceableKind::Seesaw | PlaceableKind::Ramp) {
+                    if matches!(
+                        entry.kind,
+                        PlaceableKind::Seesaw
+                            | PlaceableKind::Ramp
+                            | PlaceableKind::Spinner
+                            | PlaceableKind::Portal
+                    ) {
                         return false;
                     }
                     self.bodies.get(entry.body_handle).is_some_and(|rb| {
@@ -601,6 +677,83 @@ impl PhysicsWorld {
                         && self.bodies.get(entry.body_handle).is_some_and(|rb| {
                             let pos = rb.translation();
                             (to_px(pos.x) - sx).abs() < 84.0 && (to_px(pos.y) - cy).abs() < 28.0
+                        })
+                });
+                if overlaps {
+                    return false;
+                }
+                (sx, cy, 0.0, Some(win_id))
+            }
+            PlaceableKind::Spinner => {
+                // Allow mid-air placement or light snapping above a ledge so spinners can catch falling items
+                let mut best_ledge: Option<(f32, f32, u32)> = None;
+                for ledge in &self.ledges {
+                    if x < ledge.x1 + 12.0 || x > ledge.x2 - 12.0 {
+                        continue;
+                    }
+                    let dy = (y - (ledge.y - height_px * 0.5 - 6.0)).abs();
+                    if dy <= 28.0 && best_ledge.is_none_or(|b| dy < b.0) {
+                        best_ledge = Some((dy, ledge.y, ledge.window_id));
+                    }
+                }
+                let (sx, cy, attached) = if let Some((_, ledge_y, win_id)) = best_ledge {
+                    (x, ledge_y - height_px * 0.5 - 6.0, Some(win_id))
+                } else {
+                    (x, y, None)
+                };
+                let overlaps = self.items.iter().any(|entry| {
+                    entry.kind == PlaceableKind::Spinner
+                        && self.bodies.get(entry.body_handle).is_some_and(|rb| {
+                            let pos = rb.translation();
+                            (to_px(pos.x) - sx).abs() < 56.0 && (to_px(pos.y) - cy).abs() < 56.0
+                        })
+                });
+                if overlaps {
+                    return false;
+                }
+                (sx, cy, 0.0, attached)
+            }
+            PlaceableKind::Portal => {
+                // Free mid-air placement or light ledge snap so entry/exit portals can span any windows
+                let mut best_ledge: Option<(f32, f32, u32)> = None;
+                for ledge in &self.ledges {
+                    if x < ledge.x1 + 12.0 || x > ledge.x2 - 12.0 {
+                        continue;
+                    }
+                    let dy = (y - ledge.y).abs();
+                    if dy <= 34.0 && best_ledge.is_none_or(|b| dy < b.0) {
+                        best_ledge = Some((dy, ledge.y, ledge.window_id));
+                    }
+                }
+                let (sx, cy, attached) = if let Some((_, ledge_y, win_id)) = best_ledge {
+                    (x, ledge_y - height_px * 0.5 - 4.0, Some(win_id))
+                } else {
+                    (x, y, None)
+                };
+                let overlaps = self.items.iter().any(|entry| {
+                    entry.kind == PlaceableKind::Portal
+                        && self.bodies.get(entry.body_handle).is_some_and(|rb| {
+                            let pos = rb.translation();
+                            (to_px(pos.x) - sx).abs() < 34.0 && (to_px(pos.y) - cy).abs() < 40.0
+                        })
+                });
+                if overlaps {
+                    return false;
+                }
+                (sx, cy, 0.0, attached)
+            }
+            PlaceableKind::GoalBell => {
+                let Some((sx, ledge_y, win_id)) =
+                    self.find_snap_ledge_with_margin(x, y, 17.0, SNAP_HORIZONTAL_MARGIN_PX + 10.0)
+                else {
+                    return false;
+                };
+                let cy = ledge_y - height_px * 0.5 - 0.5;
+                let overlaps = self.items.iter().any(|entry| {
+                    entry.kind == PlaceableKind::GoalBell
+                        && self.bodies.get(entry.body_handle).is_some_and(|rb| {
+                            let pos = rb.translation();
+                            (to_px(pos.x) - sx).abs() < 34.0 && (to_px(pos.y) - cy).abs() < 40.0
                         })
                 });
                 if overlaps {
@@ -787,6 +940,95 @@ impl PhysicsWorld {
                     Some(joint_handle),
                 )
             }
+            PlaceableKind::Spinner => {
+                let (w, _) = kind.dimensions_px();
+                let anchor_body = RigidBodyBuilder::fixed()
+                    .translation(vector![to_meters(center_x), to_meters(center_y)])
+                    .build();
+                let anchor_handle = self.bodies.insert(anchor_body);
+
+                let wheel_body = RigidBodyBuilder::dynamic()
+                    .translation(vector![to_meters(center_x), to_meters(center_y)])
+                    .rotation(angle)
+                    .ccd_enabled(true)
+                    .angular_damping(0.22)
+                    .build();
+                let body_handle = self.bodies.insert(wheel_body);
+
+                let blade_a = ColliderBuilder::cuboid(to_meters(w * 0.5), to_meters(4.0))
+                    .density(1.2)
+                    .friction(0.35)
+                    .restitution(0.35)
+                    .active_events(ActiveEvents::CONTACT_FORCE_EVENTS)
+                    .contact_force_event_threshold(0.05)
+                    .build();
+                let collider_handle =
+                    self.colliders
+                        .insert_with_parent(blade_a, body_handle, &mut self.bodies);
+
+                let blade_b = ColliderBuilder::cuboid(to_meters(4.0), to_meters(w * 0.5))
+                    .density(1.2)
+                    .friction(0.35)
+                    .restitution(0.35)
+                    .active_events(ActiveEvents::CONTACT_FORCE_EVENTS)
+                    .contact_force_event_threshold(0.05)
+                    .build();
+                self.colliders
+                    .insert_with_parent(blade_b, body_handle, &mut self.bodies);
+
+                let joint = RevoluteJointBuilder::new()
+                    .local_anchor1(point![0.0, 0.0])
+                    .local_anchor2(point![0.0, 0.0])
+                    .build();
+                let joint_handle =
+                    self.impulse_joints
+                        .insert(anchor_handle, body_handle, joint, true);
+
+                (
+                    body_handle,
+                    collider_handle,
+                    Some(anchor_handle),
+                    Some(joint_handle),
+                )
+            }
+            PlaceableKind::Portal => {
+                let (w, h) = kind.dimensions_px();
+                let body = RigidBodyBuilder::fixed()
+                    .translation(vector![to_meters(center_x), to_meters(center_y)])
+                    .rotation(angle)
+                    .build();
+                let body_handle = self.bodies.insert(body);
+
+                let collider = ColliderBuilder::cuboid(to_meters(w * 0.42), to_meters(h * 0.44))
+                    .sensor(true)
+                    .active_events(ActiveEvents::COLLISION_EVENTS)
+                    .build();
+                let collider_handle =
+                    self.colliders
+                        .insert_with_parent(collider, body_handle, &mut self.bodies);
+                (body_handle, collider_handle, None, None)
+            }
+            PlaceableKind::GoalBell => {
+                let (w, h) = kind.dimensions_px();
+                let body = RigidBodyBuilder::fixed()
+                    .translation(vector![to_meters(center_x), to_meters(center_y)])
+                    .rotation(angle)
+                    .build();
+                let body_handle = self.bodies.insert(body);
+
+                let collider = ColliderBuilder::cuboid(to_meters(w * 0.46), to_meters(h * 0.48))
+                    .friction(0.4)
+                    .restitution(0.45)
+                    .active_events(
+                        ActiveEvents::COLLISION_EVENTS | ActiveEvents::CONTACT_FORCE_EVENTS,
+                    )
+                    .contact_force_event_threshold(0.03)
+                    .build();
+                let collider_handle =
+                    self.colliders
+                        .insert_with_parent(collider, body_handle, &mut self.bodies);
+                (body_handle, collider_handle, None, None)
+            }
         };
 
         self.items.push(ItemEntry {
@@ -951,8 +1193,241 @@ impl PhysicsWorld {
             );
         }
         self.trampoline_cooldowns.clear();
+        self.portal_cooldowns.clear();
+        self.highlight_slowmo_remaining = 0.0;
+        self.goal_reached = false;
+        self.chain_elapsed_secs = 0.0;
         self.simulation_started = false;
         true
+    }
+
+    /// Automatically lays out a multi-window domino & gadget course across visible ledges.
+    pub fn auto_fill_ledges(&mut self, preferred_kind: PlaceableKind) -> usize {
+        let domino_kind = preferred_kind.as_domino().unwrap_or(DominoKind::Classic);
+        let domino_placeable: PlaceableKind = domino_kind.into();
+        let domino_spec = domino_kind.spec();
+
+        let mut window_ledges: Vec<Ledge> = self
+            .ledges
+            .iter()
+            .copied()
+            .filter(|l| !l.is_screen_floor && l.width() >= 96.0)
+            .collect();
+
+        if window_ledges.is_empty() {
+            if let Some(floor) = self.ledges.iter().find(|l| l.is_screen_floor) {
+                let usable = (floor.width() * 0.65).clamp(240.0, 960.0);
+                let cx = (floor.x1 + floor.x2) * 0.5;
+                window_ledges.push(Ledge {
+                    x1: cx - usable * 0.5,
+                    x2: cx + usable * 0.5,
+                    ..*floor
+                });
+            }
+        }
+
+        if window_ledges.is_empty() {
+            return 0;
+        }
+
+        window_ledges.sort_by(|a, b| a.y.total_cmp(&b.y).then_with(|| a.x1.total_cmp(&b.x1)));
+        window_ledges.truncate(6);
+
+        self.clear_all();
+
+        let spacing = domino_spec.auto_spacing_px.max(22.0);
+        let last_idx = window_ledges.len() - 1;
+
+        for (idx, cur) in window_ledges.iter().enumerate() {
+            let next_lower = window_ledges[idx + 1..]
+                .iter()
+                .find(|n| n.y > cur.y + 20.0 && n.y - cur.y <= 320.0);
+
+            let dir: i8 = if let Some(next) = next_lower {
+                let cur_mid = (cur.x1 + cur.x2) * 0.5;
+                let next_mid = (next.x1 + next.x2) * 0.5;
+                if next_mid >= cur_mid {
+                    1
+                } else {
+                    -1
+                }
+            } else {
+                1
+            };
+
+            let margin_left = 20.0;
+            let margin_right = 20.0;
+            let mut start_x = cur.x1 + margin_left;
+            let mut end_x = cur.x2 - margin_right;
+
+            let mut place_marble_at: Option<(f32, i8)> = None;
+            let mut place_goal_at: Option<f32> = None;
+
+            if idx == last_idx && end_x - start_x >= 96.0 {
+                if dir > 0 {
+                    place_goal_at = Some(end_x - 10.0);
+                    end_x -= 40.0;
+                } else {
+                    place_goal_at = Some(start_x + 10.0);
+                    start_x += 40.0;
+                }
+            } else if let Some(next) = next_lower {
+                let drop_edge_x = if dir > 0 { cur.x2 } else { cur.x1 };
+                let horiz_gap = if dir > 0 {
+                    next.x1 - cur.x2
+                } else {
+                    cur.x1 - next.x2
+                };
+                if horiz_gap <= 210.0 && end_x - start_x >= 84.0 {
+                    if dir > 0 {
+                        place_marble_at = Some((cur.x2 - 16.0, 1));
+                        end_x = (cur.x2 - 42.0).max(start_x);
+                    } else {
+                        place_marble_at = Some((cur.x1 + 16.0, -1));
+                        start_x = (cur.x1 + 42.0).min(end_x);
+                    }
+
+                    // Bridge medium horizontal gaps with a downward ramp
+                    if horiz_gap > 36.0 && horiz_gap <= 155.0 {
+                        let dy = next.y - cur.y;
+                        if (24.0..=150.0).contains(&dy) {
+                            let bridge_x = drop_edge_x + (dir as f32) * (horiz_gap * 0.5 + 8.0);
+                            let bridge_y = cur.y + dy * 0.48;
+                            self.place_item(bridge_x, bridge_y, PlaceableKind::Ramp, dir);
+                        }
+                    }
+                }
+            }
+
+            if end_x >= start_x {
+                let mut x = start_x;
+                let mut placed_on_ledge = 0usize;
+                while x <= end_x && placed_on_ledge < 28 {
+                    if self.place_item(x, cur.y - 2.0, domino_placeable, dir) {
+                        placed_on_ledge += 1;
+                    }
+                    x += spacing;
+                }
+            }
+
+            if let Some((mx, mdir)) = place_marble_at {
+                self.place_item(mx, cur.y - 2.0, PlaceableKind::Marble, mdir);
+            }
+            if let Some(gx) = place_goal_at {
+                self.place_item(gx, cur.y - 2.0, PlaceableKind::GoalBell, 1);
+            }
+        }
+
+        self.capture_current_snapshot();
+        self.items.len()
+    }
+
+    pub fn export_course(&self, display: DisplayBounds) -> Result<CourseDocument, String> {
+        if !display.width.is_finite()
+            || !display.height.is_finite()
+            || display.width <= 1.0
+            || display.height <= 1.0
+        {
+            return Err("Invalid display bounds".to_string());
+        }
+
+        let blueprints: Vec<ItemBlueprint> = if !self.snapshot.is_empty() {
+            self.snapshot.clone()
+        } else {
+            self.items
+                .iter()
+                .filter_map(|entry| {
+                    let rb = self.bodies.get(entry.body_handle)?;
+                    let pos = rb.translation();
+                    Some(ItemBlueprint {
+                        x: to_px(pos.x),
+                        y: to_px(pos.y),
+                        angle: rb.rotation().angle(),
+                        kind: entry.kind,
+                        direction: entry.direction,
+                        attached_window_id: entry.attached_window_id,
+                    })
+                })
+                .collect()
+        };
+
+        if blueprints.is_empty() {
+            return Err("No items to export".to_string());
+        }
+
+        let items = blueprints
+            .into_iter()
+            .take(MAX_COURSE_ITEMS)
+            .map(|bp| CourseItem {
+                x_norm: ((bp.x - display.x) / display.width).clamp(0.0, 1.0),
+                y_norm: ((bp.y - display.y) / display.height).clamp(0.0, 1.0),
+                angle: bp.angle,
+                kind: bp.kind,
+                direction: bp.direction,
+            })
+            .collect();
+
+        Ok(CourseDocument {
+            version: COURSE_SCHEMA_VERSION,
+            gravity: self.gravity_preset,
+            items,
+        })
+    }
+
+    pub fn import_course(
+        &mut self,
+        doc: CourseDocument,
+        display: DisplayBounds,
+    ) -> Result<usize, String> {
+        if doc.version != COURSE_SCHEMA_VERSION {
+            return Err(format!(
+                "Unsupported course schema version: {}",
+                doc.version
+            ));
+        }
+        if doc.items.is_empty() {
+            return Err("Course contains no items".to_string());
+        }
+        if doc.items.len() > MAX_COURSE_ITEMS {
+            return Err(format!(
+                "Course exceeds maximum item count ({MAX_COURSE_ITEMS})"
+            ));
+        }
+        if !display.width.is_finite()
+            || !display.height.is_finite()
+            || display.width <= 1.0
+            || display.height <= 1.0
+        {
+            return Err("Invalid display bounds".to_string());
+        }
+
+        for item in &doc.items {
+            if !item.x_norm.is_finite() || !item.y_norm.is_finite() || !item.angle.is_finite() {
+                return Err("Course contains non-finite coordinates".to_string());
+            }
+        }
+
+        self.clear_all();
+        self.gravity_preset = doc.gravity;
+
+        for item in &doc.items {
+            let px = display.x + item.x_norm.clamp(0.0, 1.0) * display.width;
+            let py = display.y + item.y_norm.clamp(0.0, 1.0) * display.height;
+            let dir = normalize_dir(item.direction);
+            let (_, h) = item.kind.dimensions_px();
+
+            // Re-attach to a nearby ledge if one sits right underneath the imported item
+            let bottom_y = py + h * 0.5;
+            let attached = self
+                .find_snap_ledge_with_margin(px, bottom_y, 8.0, 16.0)
+                .filter(|&(_, ly, _)| (ly - bottom_y).abs() <= 24.0)
+                .map(|(_, _, win_id)| win_id);
+
+            self.spawn_item_body(px, py, item.angle, item.kind, dir, attached);
+        }
+
+        self.capture_current_snapshot();
+        Ok(self.items.len())
     }
 
     pub fn erase_at(&mut self, x: f32, y: f32, radius_px: f32) -> usize {
@@ -993,6 +1468,10 @@ impl PhysicsWorld {
         if self.items.is_empty() {
             self.snapshot.clear();
             self.trampoline_cooldowns.clear();
+            self.portal_cooldowns.clear();
+            self.highlight_slowmo_remaining = 0.0;
+            self.goal_reached = false;
+            self.chain_elapsed_secs = 0.0;
             self.simulation_started = false;
         } else if removed > 0 && !self.simulation_started {
             self.capture_current_snapshot();
@@ -1004,6 +1483,10 @@ impl PhysicsWorld {
         self.remove_all_item_bodies();
         self.snapshot.clear();
         self.trampoline_cooldowns.clear();
+        self.portal_cooldowns.clear();
+        self.highlight_slowmo_remaining = 0.0;
+        self.goal_reached = false;
+        self.chain_elapsed_secs = 0.0;
         self.simulation_started = false;
     }
 
@@ -1040,8 +1523,20 @@ impl PhysicsWorld {
             return Vec::new();
         }
 
-        let scaled_dt =
-            (dt_seconds * self.gravity_preset.time_scale()).clamp(1.0 / 240.0, 1.0 / 30.0);
+        if self.highlight_slowmo_remaining > 0.0 {
+            self.highlight_slowmo_remaining =
+                (self.highlight_slowmo_remaining - dt_seconds).max(0.0);
+        }
+
+        let slowmo_mult = if self.highlight_slowmo_remaining > 0.0
+            && self.gravity_preset != GravityPreset::SlowMo
+        {
+            AUTO_SLOWMO_TIME_SCALE
+        } else {
+            1.0
+        };
+        let scaled_dt = (dt_seconds * self.gravity_preset.time_scale() * slowmo_mult)
+            .clamp(1.0 / 240.0, 1.0 / 30.0);
         self.integration_parameters.dt = scaled_dt;
 
         for entry in &mut self.items {
@@ -1050,6 +1545,10 @@ impl PhysicsWorld {
             }
         }
         self.trampoline_cooldowns.retain(|_, remaining| {
+            *remaining -= scaled_dt;
+            *remaining > 0.0
+        });
+        self.portal_cooldowns.retain(|_, remaining| {
             *remaining -= scaled_dt;
             *remaining > 0.0
         });
@@ -1077,6 +1576,8 @@ impl PhysicsWorld {
 
         let started_contacts = collector.drain_started();
         let mut bounce_pairs: HashSet<(usize, usize)> = HashSet::new();
+        let mut portal_hits: HashSet<(usize, usize)> = HashSet::new();
+        let mut goal_hits: HashSet<usize> = HashSet::new();
 
         let collider_to_idx: HashMap<ColliderHandle, usize> = self
             .items
@@ -1098,6 +1599,22 @@ impl PhysicsWorld {
                 && self.items[i1].kind.is_knockable()
             {
                 bounce_pairs.insert((i2, i1));
+            } else if self.items[i1].kind == PlaceableKind::Portal
+                && self.items[i2].kind.is_knockable()
+            {
+                portal_hits.insert((i1, i2));
+            } else if self.items[i2].kind == PlaceableKind::Portal
+                && self.items[i1].kind.is_knockable()
+            {
+                portal_hits.insert((i2, i1));
+            } else if self.items[i1].kind == PlaceableKind::GoalBell
+                && self.items[i2].kind.is_knockable()
+            {
+                goal_hits.insert(i1);
+            } else if self.items[i2].kind == PlaceableKind::GoalBell
+                && self.items[i1].kind.is_knockable()
+            {
+                goal_hits.insert(i2);
             }
         }
 
@@ -1163,12 +1680,133 @@ impl PhysicsWorld {
                 self.items[t_idx].bounce = 1.0;
                 self.trampoline_cooldowns
                     .insert((tramp_id, other_id), TRAMPOLINE_COOLDOWN_SECS);
+                self.trigger_highlight_slowmo();
                 if clacks.len() < MAX_CLACKS_PER_FRAME {
                     clacks.push(ClackEvent {
                         x: to_px(tramp_pos.x),
                         y: to_px(tramp_pos.y),
                         intensity: 0.92,
                         kind: PlaceableKind::Trampoline,
+                    });
+                }
+            }
+        }
+
+        // Also detect ongoing sensor overlap with Portals & active contacts with GoalBells
+        for (p_idx, item) in self.items.iter().enumerate() {
+            if item.kind == PlaceableKind::Portal {
+                for (o_idx, other) in self.items.iter().enumerate() {
+                    if !other.kind.is_knockable() {
+                        continue;
+                    }
+                    if self
+                        .narrow_phase
+                        .intersection_pair(item.collider_handle, other.collider_handle)
+                        == Some(true)
+                    {
+                        portal_hits.insert((p_idx, o_idx));
+                    }
+                }
+            } else if item.kind == PlaceableKind::GoalBell {
+                for other in &self.items {
+                    if !other.kind.is_knockable() {
+                        continue;
+                    }
+                    if let Some(pair) = self
+                        .narrow_phase
+                        .contact_pair(item.collider_handle, other.collider_handle)
+                    {
+                        if pair.has_any_active_contact {
+                            goal_hits.insert(p_idx);
+                        }
+                    }
+                }
+            }
+        }
+
+        // Portal pair teleportation: sequential pairing (0 <-> 1, 2 <-> 3, ...)
+        let portal_indices: Vec<usize> = self
+            .items
+            .iter()
+            .enumerate()
+            .filter_map(|(idx, e)| (e.kind == PlaceableKind::Portal).then_some(idx))
+            .collect();
+        let mut portal_partner: HashMap<usize, usize> = HashMap::new();
+        for &[a, b] in portal_indices.as_chunks::<2>().0 {
+            portal_partner.insert(a, b);
+            portal_partner.insert(b, a);
+        }
+
+        for (p_idx, o_idx) in portal_hits {
+            let Some(&partner_idx) = portal_partner.get(&p_idx) else {
+                continue;
+            };
+            let entry_id = self.items[p_idx].id;
+            let partner_id = self.items[partner_idx].id;
+            let other_id = self.items[o_idx].id;
+            if self.portal_cooldowns.contains_key(&(entry_id, other_id))
+                || self.portal_cooldowns.contains_key(&(partner_id, other_id))
+            {
+                continue;
+            }
+            let Some(partner_pos) = self
+                .bodies
+                .get(self.items[partner_idx].body_handle)
+                .map(|rb| *rb.translation())
+            else {
+                continue;
+            };
+            let partner_dir = self.items[partner_idx].direction as f32;
+            let other_handle = self.items[o_idx].body_handle;
+
+            let teleported = if let Some(rb) = self.bodies.get_mut(other_handle) {
+                let speed = rb.linvel().norm().max(PORTAL_MIN_EXIT_SPEED_MPS);
+                let exit_x = partner_pos.x + to_meters(partner_dir * PORTAL_EXIT_OFFSET_PX);
+                let exit_y = partner_pos.y - to_meters(4.0);
+                rb.set_translation(vector![exit_x, exit_y], true);
+                rb.set_linvel(vector![partner_dir * speed, -0.8], true);
+                rb.wake_up(true);
+                true
+            } else {
+                false
+            };
+
+            if teleported {
+                self.items[p_idx].bounce = 1.0;
+                self.items[partner_idx].bounce = 1.0;
+                self.portal_cooldowns
+                    .insert((entry_id, other_id), PORTAL_COOLDOWN_SECS);
+                self.portal_cooldowns
+                    .insert((partner_id, other_id), PORTAL_COOLDOWN_SECS);
+                self.trigger_highlight_slowmo();
+                if clacks.len() < MAX_CLACKS_PER_FRAME {
+                    clacks.push(ClackEvent {
+                        x: to_px(partner_pos.x),
+                        y: to_px(partner_pos.y),
+                        intensity: 0.95,
+                        kind: PlaceableKind::Portal,
+                    });
+                }
+            }
+        }
+
+        // GoalBell strike handling
+        for g_idx in goal_hits {
+            let already_ringing = self.items[g_idx].bounce > 0.2;
+            self.items[g_idx].bounce = 1.0;
+            if !self.goal_reached {
+                self.goal_reached = true;
+                self.goal_reached_seq = self.goal_reached_seq.wrapping_add(1);
+                self.trigger_highlight_slowmo();
+            }
+            if !already_ringing && clacks.len() < MAX_CLACKS_PER_FRAME {
+                if let Some(rb) = self.bodies.get(self.items[g_idx].body_handle) {
+                    let pos = rb.translation();
+                    clacks.push(ClackEvent {
+                        x: to_px(pos.x),
+                        y: to_px(pos.y),
+                        intensity: 1.0,
+                        kind: PlaceableKind::GoalBell,
                     });
                 }
             }
@@ -1184,12 +1822,24 @@ impl PhysicsWorld {
 
             let chosen = match (e1, e2) {
                 (Some(a), Some(b)) => {
-                    if a.kind == PlaceableKind::Trampoline || b.kind == PlaceableKind::Trampoline {
+                    if matches!(
+                        a.kind,
+                        PlaceableKind::Trampoline | PlaceableKind::Portal | PlaceableKind::GoalBell
+                    ) || matches!(
+                        b.kind,
+                        PlaceableKind::Trampoline | PlaceableKind::Portal | PlaceableKind::GoalBell
+                    ) {
                         continue;
                     }
-                    if a.kind == PlaceableKind::Marble || a.kind == PlaceableKind::Seesaw {
+                    if a.kind == PlaceableKind::Marble
+                        || a.kind == PlaceableKind::Seesaw
+                        || a.kind == PlaceableKind::Spinner
+                    {
                         a
-                    } else if b.kind == PlaceableKind::Marble || b.kind == PlaceableKind::Seesaw {
+                    } else if b.kind == PlaceableKind::Marble
+                        || b.kind == PlaceableKind::Seesaw
+                        || b.kind == PlaceableKind::Spinner
+                    {
                         b
                     } else if a.kind.is_dynamic() {
                         a
@@ -1202,7 +1852,10 @@ impl PhysicsWorld {
                 (None, None) => continue,
             };
 
-            if chosen.kind == PlaceableKind::Trampoline {
+            if matches!(
+                chosen.kind,
+                PlaceableKind::Trampoline | PlaceableKind::Portal | PlaceableKind::GoalBell
+            ) {
                 continue;
             }
 
@@ -1238,13 +1891,31 @@ impl PhysicsWorld {
             }
         }
 
+        if self.simulation_started && !self.goal_reached && self.is_simulation_active() {
+            self.chain_elapsed_secs += dt_seconds;
+        }
+
         clacks
     }
 
     pub fn render_states(&self) -> Vec<DominoRenderState> {
+        let portal_indices: Vec<usize> = self
+            .items
+            .iter()
+            .enumerate()
+            .filter_map(|(idx, e)| (e.kind == PlaceableKind::Portal).then_some(idx))
+            .collect();
+        let mut portal_pair_ids: HashMap<usize, u8> = HashMap::new();
+        for (pair_idx, &[a, b]) in portal_indices.as_chunks::<2>().0.iter().enumerate() {
+            let pid = (pair_idx % 8) as u8;
+            portal_pair_ids.insert(a, pid);
+            portal_pair_ids.insert(b, pid);
+        }
+
         self.items
             .iter()
-            .filter_map(|entry| {
+            .enumerate()
+            .filter_map(|(idx, entry)| {
                 let rb = self.bodies.get(entry.body_handle)?;
                 let (width, height) = entry.kind.dimensions_px();
                 let pos = rb.translation();
@@ -1259,6 +1930,7 @@ impl PhysicsWorld {
                     direction: entry.direction,
                     sleeping: rb.is_sleeping(),
                     bounce: entry.bounce,
+                    pair_id: portal_pair_ids.get(&idx).copied(),
                 })
             })
             .collect()
@@ -1678,5 +2350,188 @@ mod tests {
             );
             assert_eq!(b.4, a.4, "direction should match after replay");
         }
+    }
+
+    #[test]
+    fn spinner_rotates_on_impact_and_cleans_up_on_clear() {
+        let mut world = PhysicsWorld::new();
+        world.sync_ledges(vec![floor_ledge(880.0)], &HashMap::new());
+
+        assert!(world.place_item(400.0, 360.0, PlaceableKind::Spinner, 1));
+        // Drop a heavy domino off-center onto the right blade of the spinner
+        world.spawn_item_body(422.0, 260.0, 0.0, PlaceableKind::HeavySteel, 1, None);
+
+        let mut max_spin = 0.0_f32;
+        for _ in 0..120 {
+            world.step(1.0 / 60.0);
+            if let Some(s) = world
+                .render_states()
+                .iter()
+                .find(|i| i.kind == PlaceableKind::Spinner)
+            {
+                max_spin = max_spin.max(s.angle.abs());
+            }
+        }
+        assert!(
+            max_spin > 0.25,
+            "spinner should rotate noticeably on blade impact, max_spin={}",
+            max_spin
+        );
+
+        world.clear_all();
+        assert_eq!(world.domino_count(), 0);
+    }
+
+    #[test]
+    fn portal_pair_teleports_marble_to_partner_exit() {
+        let mut world = PhysicsWorld::new();
+        let top = ledge(1, 100.0, 500.0, 260.0);
+        let bottom = ledge(2, 520.0, 920.0, 520.0);
+        world.sync_ledges(vec![top, bottom, floor_ledge(880.0)], &HashMap::new());
+
+        assert!(world.place_item(300.0, 258.0, PlaceableKind::Portal, 1));
+        assert!(world.place_item(620.0, 518.0, PlaceableKind::Portal, 1));
+        assert!(world.place_item(210.0, 258.0, PlaceableKind::Marble, 1));
+
+        let states = world.render_states();
+        let portal_pairs: Vec<Option<u8>> = states
+            .iter()
+            .filter(|s| s.kind == PlaceableKind::Portal)
+            .map(|s| s.pair_id)
+            .collect();
+        assert_eq!(portal_pairs, vec![Some(0), Some(0)]);
+
+        assert!(world.knock_first());
+        let mut teleported = false;
+        let mut saw_portal_clack = false;
+        for _ in 0..180 {
+            let clacks = world.step(1.0 / 60.0);
+            if clacks.iter().any(|c| c.kind == PlaceableKind::Portal) {
+                saw_portal_clack = true;
+            }
+            if let Some(m) = world
+                .render_states()
+                .iter()
+                .find(|s| s.kind == PlaceableKind::Marble)
+            {
+                if m.x > 610.0 && m.y > 420.0 {
+                    teleported = true;
+                    break;
+                }
+            }
+        }
+        assert!(
+            teleported,
+            "marble should teleport from entry portal to exit portal"
+        );
+        assert!(
+            saw_portal_clack,
+            "portal teleport should emit Portal clack event"
+        );
+    }
+
+    #[test]
+    fn goal_bell_records_completion_triggers_slowmo_and_resets_on_replay() {
+        let mut world = PhysicsWorld::new();
+        world.set_auto_slow_mo(true);
+        let base = ledge(1, 120.0, 520.0, 320.0);
+        world.sync_ledges(vec![base, floor_ledge(880.0)], &HashMap::new());
+
+        assert!(world.place_item(200.0, 318.0, PlaceableKind::Marble, 1));
+        assert!(world.place_item(290.0, 318.0, PlaceableKind::GoalBell, 1));
+
+        assert!(!world.run_stats().goal_reached);
+        assert!(world.knock_first());
+
+        let mut saw_goal_clack = false;
+        let mut saw_slowmo = false;
+        for _ in 0..180 {
+            let clacks = world.step(1.0 / 60.0);
+            if clacks.iter().any(|c| c.kind == PlaceableKind::GoalBell) {
+                saw_goal_clack = true;
+            }
+            if world.run_stats().slowmo_active {
+                saw_slowmo = true;
+            }
+            if world.run_stats().goal_reached {
+                break;
+            }
+        }
+
+        let stats = world.run_stats();
+        assert!(stats.goal_reached, "goal bell should mark goal_reached");
+        assert_eq!(stats.goal_reached_seq, 1);
+        assert!(saw_goal_clack, "goal bell should emit GoalBell clack event");
+        assert!(saw_slowmo, "auto slow-mo should trigger on goal bell hit");
+
+        assert!(world.replay());
+        assert!(!world.run_stats().goal_reached);
+        assert!(!world.run_stats().slowmo_active);
+    }
+
+    #[test]
+    fn auto_fill_populates_multi_window_course_with_goal_bell() {
+        let mut world = PhysicsWorld::new();
+        let w1 = ledge(1, 80.0, 420.0, 220.0);
+        let w2 = ledge(2, 460.0, 840.0, 320.0);
+        world.sync_ledges(vec![w1, w2, floor_ledge(880.0)], &HashMap::new());
+
+        let count = world.auto_fill_ledges(PlaceableKind::HeavySteel);
+        assert!(
+            count >= 8,
+            "auto_fill should place multiple items, got {}",
+            count
+        );
+        let states = world.render_states();
+        assert!(
+            states.iter().any(|s| s.kind == PlaceableKind::HeavySteel),
+            "should use selected domino kind"
+        );
+        assert!(
+            states.iter().any(|s| s.kind == PlaceableKind::GoalBell),
+            "should place a GoalBell at course end"
+        );
+        assert!(world.can_replay());
+    }
+
+    #[test]
+    fn course_export_import_round_trips_and_rejects_invalid_docs() {
+        let mut world = PhysicsWorld::new();
+        let display = DisplayBounds {
+            x: 0.0,
+            y: 0.0,
+            width: 1440.0,
+            height: 900.0,
+        };
+        let w1 = ledge(1, 100.0, 500.0, 300.0);
+        world.sync_ledges(vec![w1, floor_ledge(896.0)], &HashMap::new());
+
+        world.set_gravity(GravityPreset::Moon);
+        assert!(world.place_item(200.0, 298.0, PlaceableKind::Classic, 1));
+        assert!(world.place_item(280.0, 298.0, PlaceableKind::GoalBell, 1));
+
+        let doc = world.export_course(display).expect("export course");
+        assert_eq!(doc.version, COURSE_SCHEMA_VERSION);
+        assert_eq!(doc.gravity, GravityPreset::Moon);
+        assert_eq!(doc.items.len(), 2);
+
+        world.clear_all();
+        assert_eq!(world.domino_count(), 0);
+
+        let imported = world
+            .import_course(doc.clone(), display)
+            .expect("import course");
+        assert_eq!(imported, 2);
+        assert_eq!(world.domino_count(), 2);
+
+        // Reject unsupported schema version
+        let mut bad_ver = doc.clone();
+        bad_ver.version = 99;
+        assert!(world.import_course(bad_ver, display).is_err());
+
+        // Reject non-finite coordinates
+        let mut bad_nan = doc;
+        bad_nan.items[0].x_norm = f32::NAN;
+        assert!(world.import_course(bad_nan, display).is_err());
     }
 }

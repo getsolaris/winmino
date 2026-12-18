@@ -1,6 +1,9 @@
 use std::ffi::{c_char, c_void, CString};
 
-use super::{DisplayBounds, ModifierState, PlatformWindowProvider, SystemTheme, WindowRect};
+use super::{
+    union_display_bounds, DisplayBounds, ModifierState, PlatformWindowProvider, SystemTheme,
+    WindowRect,
+};
 
 type CFTypeRef = *const c_void;
 type CFArrayRef = *const c_void;
@@ -22,6 +25,8 @@ const K_CG_EVENT_FLAG_MASK_SHIFT: u64 = 1 << 17;
 const K_CG_EVENT_FLAG_MASK_CONTROL: u64 = 1 << 18;
 const K_CG_EVENT_FLAG_MASK_ALTERNATE: u64 = 1 << 19;
 const K_CG_EVENT_FLAG_MASK_COMMAND: u64 = 1 << 20;
+const K_VK_ANSI_R: u16 = 0x0F;
+const MAX_ACTIVE_DISPLAYS: u32 = 16;
 
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Default)]
@@ -73,8 +78,14 @@ extern "C" {
     fn CGWindowListCopyWindowInfo(option: u32, relative_to_window: u32) -> CFArrayRef;
     fn CGRectMakeWithDictionaryRepresentation(dict: CFDictionaryRef, rect: *mut CGRect) -> bool;
     fn CGMainDisplayID() -> u32;
+    fn CGGetActiveDisplayList(
+        max_displays: u32,
+        active_displays: *mut u32,
+        display_count: *mut u32,
+    ) -> i32;
     fn CGDisplayBounds(display: u32) -> CGRect;
     fn CGEventSourceFlagsState(state_id: i32) -> u64;
+    fn CGEventSourceKeyState(state_id: i32, key: u16) -> bool;
 }
 
 struct CFKey {
@@ -195,10 +206,43 @@ impl MacOsWindowProvider {
     pub fn new() -> Self {
         Self
     }
+
+    fn active_display_rects() -> Vec<DisplayBounds> {
+        let mut ids = [0u32; MAX_ACTIVE_DISPLAYS as usize];
+        let mut count: u32 = 0;
+        let err =
+            unsafe { CGGetActiveDisplayList(MAX_ACTIVE_DISPLAYS, ids.as_mut_ptr(), &mut count) };
+        if err == 0 && count > 0 {
+            let n = (count as usize).min(ids.len());
+            let mut out = Vec::with_capacity(n);
+            for &id in &ids[..n] {
+                let rect = unsafe { CGDisplayBounds(id) };
+                if rect.size.width > 0.0 && rect.size.height > 0.0 {
+                    out.push(DisplayBounds {
+                        x: rect.origin.x as f32,
+                        y: rect.origin.y as f32,
+                        width: rect.size.width as f32,
+                        height: rect.size.height as f32,
+                    });
+                }
+            }
+            if !out.is_empty() {
+                return out;
+            }
+        }
+        let rect = unsafe { CGDisplayBounds(CGMainDisplayID()) };
+        vec![DisplayBounds {
+            x: rect.origin.x as f32,
+            y: rect.origin.y as f32,
+            width: rect.size.width.max(800.0) as f32,
+            height: rect.size.height.max(600.0) as f32,
+        }]
+    }
 }
 
 impl PlatformWindowProvider for MacOsWindowProvider {
     fn list_visible_windows(&self, exclude_pid: u32) -> Vec<WindowRect> {
+        let displays = Self::active_display_rects();
         let options =
             K_CG_WINDOW_LIST_OPTION_ON_SCREEN_ONLY | K_CG_WINDOW_LIST_EXCLUDE_DESKTOP_ELEMENTS;
         let array = unsafe { CGWindowListCopyWindowInfo(options, 0) };
@@ -246,8 +290,12 @@ impl PlatformWindowProvider for MacOsWindowProvider {
             let x = rect.origin.x as f32;
             let y = rect.origin.y as f32;
 
-            // Ignore tiny utility strips or menu bar remnants
-            if width < 60.0 || height < 40.0 || y < 18.0 {
+            // Ignore tiny utility strips or menu bar remnants on each display
+            let in_menu_bar_strip = displays.iter().any(|d| {
+                let cx = x + width * 0.5;
+                cx >= d.x && cx <= d.x + d.width && y >= d.y && y < d.y + 18.0
+            });
+            if width < 60.0 || height < 40.0 || in_menu_bar_strip {
                 continue;
             }
 
@@ -267,6 +315,10 @@ impl PlatformWindowProvider for MacOsWindowProvider {
     }
 
     fn primary_display_bounds(&self) -> DisplayBounds {
+        let displays = Self::active_display_rects();
+        if let Some(combined) = union_display_bounds(&displays) {
+            return combined;
+        }
         let rect = unsafe { CGDisplayBounds(CGMainDisplayID()) };
         DisplayBounds {
             x: rect.origin.x as f32,
@@ -284,6 +336,12 @@ impl PlatformWindowProvider for MacOsWindowProvider {
             option_held: (flags & K_CG_EVENT_FLAG_MASK_ALTERNATE) != 0,
             shift_held: (flags & K_CG_EVENT_FLAG_MASK_SHIFT) != 0,
             command_held: (flags & K_CG_EVENT_FLAG_MASK_COMMAND) != 0,
+        }
+    }
+
+    fn is_flip_key_held(&self) -> bool {
+        unsafe {
+            CGEventSourceKeyState(K_CG_EVENT_SOURCE_STATE_COMBINED_SESSION_STATE, K_VK_ANSI_R)
         }
     }
 }

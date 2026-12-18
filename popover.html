@@ -151,6 +151,44 @@
             </span>
             <span class="swatch-name" data-i18n="items.seesaw.short">Seesaw</span>
           </button>
+          <button class="swatch-btn" data-kind="spinner" type="button">
+            <span class="swatch-preview">
+              <svg class="gadget-svg" viewBox="0 0 24 24" fill="none">
+                <path
+                  d="M4.5 12H19.5M12 4.5V19.5"
+                  stroke="currentColor"
+                  stroke-width="2.2"
+                  stroke-linecap="round"
+                />
+                <circle cx="12" cy="12" r="2.2" fill="currentColor" />
+              </svg>
+            </span>
+            <span class="swatch-name" data-i18n="items.spinner.short">Spinner</span>
+          </button>
+          <button class="swatch-btn" data-kind="portal" type="button">
+            <span class="swatch-preview">
+              <svg class="gadget-svg" viewBox="0 0 24 24" fill="none">
+                <ellipse cx="12" cy="12" rx="5.5" ry="7.8" stroke="currentColor" stroke-width="1.8" />
+                <ellipse cx="12" cy="12" rx="2.6" ry="4.5" stroke="currentColor" stroke-width="1.2" opacity="0.55" />
+              </svg>
+            </span>
+            <span class="swatch-name" data-i18n="items.portal.short">Portal</span>
+          </button>
+          <button class="swatch-btn" data-kind="goal_bell" type="button">
+            <span class="swatch-preview">
+              <svg class="gadget-svg" viewBox="0 0 24 24" fill="none">
+                <path
+                  d="M7 16.5H17C16 14 15.5 11.5 15.5 9.8C15.5 7.7 13.9 6 12 6C10.1 6 8.5 7.7 8.5 9.8C8.5 11.5 8 14 7 16.5Z"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linejoin="round"
+                />
+                <circle cx="12" cy="18.2" r="1.4" fill="currentColor" />
+                <path d="M5 19.5H19" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" opacity="0.6" />
+              </svg>
+            </span>
+            <span class="swatch-name" data-i18n="items.goal_bell.short">Goal Bell</span>
+          </button>
         </div>
       </section>
 
@@ -162,6 +200,11 @@
           <button id="btn-knock" class="btn" type="button" data-i18n="actions.knockOver">Knock Over</button>
           <button id="btn-replay" class="btn" type="button" data-i18n="actions.replay">Replay</button>
           <button id="btn-clear" class="btn danger" type="button" data-i18n="actions.clearAll">Clear All</button>
+        </div>
+        <div class="utility-grid">
+          <button id="btn-auto-fill" class="btn compact" type="button" data-i18n="actions.autoFill" data-i18n-title="actions.autoFillTitle" title="Auto-place a domino course across visible windows">Auto-Fill</button>
+          <button id="btn-copy-course" class="btn compact" type="button" data-i18n="actions.copyCourse" data-i18n-title="actions.copyCourseTitle" title="Copy current course blueprint JSON to clipboard">Copy JSON</button>
+          <button id="btn-paste-course" class="btn compact" type="button" data-i18n="actions.pasteCourse" data-i18n-title="actions.pasteCourseTitle" title="Load a course blueprint JSON from clipboard">Paste JSON</button>
         </div>
       </section>
 
@@ -210,11 +253,41 @@
         </div>
 
         <div class="pref-row">
+          <span class="pref-label" data-i18n="prefs.soundStyle">Sound Style</span>
+          <div class="segmented" id="sound-mode-seg">
+            <button data-sound-mode="realistic" data-i18n="prefs.soundModes.realistic" type="button" class="active">Realistic</button>
+            <button data-sound-mode="musical" data-i18n="prefs.soundModes.musical" type="button">♪ Musical</button>
+          </div>
+        </div>
+
+        <div class="pref-row">
+          <span class="pref-label" data-i18n="prefs.autoSlowMo">Auto Slow-Mo</span>
+          <label class="switch">
+            <input id="chk-auto-slowmo" type="checkbox" checked aria-label="Brief slow-motion highlight on jumps, portals, and goals" data-i18n-aria-label="prefs.autoSlowMoAria" />
+            <span class="switch-track"></span>
+          </label>
+        </div>
+
+        <div class="pref-row">
           <span class="pref-label" data-i18n="prefs.snapGuides">Snap Guides</span>
           <label class="switch">
             <input id="chk-guides" type="checkbox" checked aria-label="Show snap guides" data-i18n-aria-label="prefs.snapGuidesAria" />
             <span class="switch-track"></span>
           </label>
+        </div>
+
+        <div class="pref-row">
+          <span class="pref-label update-label-group">
+            <span data-i18n="prefs.webhook">Trigger Hook</span>
+            <span id="webhook-port-tag" class="version-tag">:47821</span>
+          </span>
+          <div class="sound-controls">
+            <button id="btn-copy-webhook" class="update-btn" type="button" data-i18n="prefs.webhookCopy" data-i18n-title="prefs.webhookTitle" title="Copy curl command for AI agent / build completion trigger">Copy curl</button>
+            <label class="switch">
+              <input id="chk-webhook" type="checkbox" checked aria-label="Enable local HTTP trigger webhook on 127.0.0.1" data-i18n-aria-label="prefs.webhookAria" />
+              <span class="switch-track"></span>
+            </label>
+          </div>
         </div>
 
         <div class="pref-row">

@@ -3,6 +3,9 @@ use serde::{Deserialize, Serialize};
 use crate::platform::ModifierState;
 
 pub const PIXELS_PER_METER: f32 = 60.0;
+pub const DEFAULT_WEBHOOK_PORT: u16 = 47821;
+pub const COURSE_SCHEMA_VERSION: u32 = 1;
+pub const MAX_COURSE_ITEMS: usize = 400;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -69,6 +72,9 @@ pub enum PlaceableKind {
     Ramp,
     Trampoline,
     Seesaw,
+    Spinner,
+    Portal,
+    GoalBell,
 }
 
 impl From<DominoKind> for PlaceableKind {
@@ -90,12 +96,21 @@ impl PlaceableKind {
             PlaceableKind::Marble
             | PlaceableKind::Ramp
             | PlaceableKind::Trampoline
-            | PlaceableKind::Seesaw => None,
+            | PlaceableKind::Seesaw
+            | PlaceableKind::Spinner
+            | PlaceableKind::Portal
+            | PlaceableKind::GoalBell => None,
         }
     }
 
     pub fn is_dynamic(self) -> bool {
-        !matches!(self, PlaceableKind::Ramp | PlaceableKind::Trampoline)
+        !matches!(
+            self,
+            PlaceableKind::Ramp
+                | PlaceableKind::Trampoline
+                | PlaceableKind::Portal
+                | PlaceableKind::GoalBell
+        )
     }
 
     pub fn is_knockable(self) -> bool {
@@ -126,6 +141,9 @@ impl PlaceableKind {
             PlaceableKind::Ramp => (126.0, 10.0),
             PlaceableKind::Trampoline => (72.0, 14.0),
             PlaceableKind::Seesaw => (128.0, 8.0),
+            PlaceableKind::Spinner => (68.0, 68.0),
+            PlaceableKind::Portal => (36.0, 44.0),
+            PlaceableKind::GoalBell => (34.0, 44.0),
         }
     }
 }
@@ -206,6 +224,14 @@ pub enum AppLanguage {
     Ko,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum SoundMode {
+    #[default]
+    Realistic,
+    Musical,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AppSettings {
@@ -214,8 +240,12 @@ pub struct AppSettings {
     pub window_motion: WindowMotionMode,
     pub sound_enabled: bool,
     pub sound_volume: f32,
+    pub sound_mode: SoundMode,
     pub placement_mode: bool,
     pub show_window_guides: bool,
+    pub auto_slow_mo: bool,
+    pub webhook_enabled: bool,
+    pub webhook_port: u16,
     pub trigger_hotkey: TriggerHotkey,
     pub language: AppLanguage,
 }
@@ -228,8 +258,12 @@ impl Default for AppSettings {
             window_motion: WindowMotionMode::Attach,
             sound_enabled: true,
             sound_volume: 0.75,
+            sound_mode: SoundMode::Realistic,
             placement_mode: false,
             show_window_guides: true,
+            auto_slow_mo: true,
+            webhook_enabled: true,
+            webhook_port: DEFAULT_WEBHOOK_PORT,
             trigger_hotkey: TriggerHotkey::ControlOption,
             language: AppLanguage::En,
         }
@@ -265,6 +299,33 @@ pub struct DominoRenderState {
     pub direction: i8,
     pub sleeping: bool,
     pub bounce: f32,
+    pub pair_id: Option<u8>,
+}
+
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
+pub struct RunStats {
+    pub fallen_count: usize,
+    pub total_dominoes: usize,
+    pub chain_elapsed_secs: f32,
+    pub goal_reached: bool,
+    pub goal_reached_seq: u32,
+    pub slowmo_active: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CourseItem {
+    pub x_norm: f32,
+    pub y_norm: f32,
+    pub angle: f32,
+    pub kind: PlaceableKind,
+    pub direction: i8,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CourseDocument {
+    pub version: u32,
+    pub gravity: GravityPreset,
+    pub items: Vec<CourseItem>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
@@ -289,10 +350,14 @@ pub struct FramePayload {
     pub show_window_guides: bool,
     pub sound_enabled: bool,
     pub sound_volume: f32,
+    pub sound_mode: SoundMode,
     pub trigger_hotkey: TriggerHotkey,
     pub gravity: GravityPreset,
     pub placement_direction: i8,
     pub language: AppLanguage,
+    pub run_stats: RunStats,
+    pub display_origin_x: f32,
+    pub display_origin_y: f32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -303,6 +368,8 @@ pub struct UiStatus {
     pub can_replay: bool,
     pub window_count: usize,
     pub placement_direction: i8,
+    pub webhook_active: bool,
+    pub run_stats: RunStats,
 }
 
 #[cfg(test)]

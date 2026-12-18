@@ -140,23 +140,20 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          # Optional: uncomment after adding Apple Developer notarization secrets (see docs/RELEASE.md)
-          # APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          # APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          # APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          # APPLE_ID: ${{ secrets.APPLE_ID }}
-          # APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          # APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         with:
           tagName: v__VERSION__
           releaseName: "Winmino v__VERSION__"
           releaseBody: |
             ## Downloads
-            - **macOS (Apple Silicon / M1–M4)**: `Winmino_*_aarch64.dmg`
-            - **macOS (Intel)**: `Winmino_*_x64.dmg`
+            - **macOS (Apple Silicon / M1–M4)**: `Winmino_*_aarch64.dmg` (signed & notarized)
+            - **macOS (Intel)**: `Winmino_*_x64.dmg` (signed & notarized)
             - **Windows (x64)**: `Winmino_*_x64-setup.exe` or `Winmino_*_x64_en-US.msi`
-
-            > **macOS note (unsigned builds):** If Gatekeeper blocks first launch, run `xattr -cr /Applications/Winmino.app` after dragging Winmino to Applications.
 
             Auto-updates are delivered automatically via `latest.json`.
           releaseDraft: true

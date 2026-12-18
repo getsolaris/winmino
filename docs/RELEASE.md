@@ -37,11 +37,9 @@ gh secret set TAURI_SIGNING_PRIVATE_KEY -R getsolaris/winmino < ~/.tauri/winmino
 gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD -R getsolaris/winmino
 ```
 
-### 1.3 Optional: macOS Code Signing & Notarization
+### 1.3 macOS Code Signing & Notarization (Enabled)
 
-Without an Apple Developer account, macOS `.dmg` builds still succeed and auto-updates still work, though first-time users must clear Gatekeeper quarantine (`xattr -cr /Applications/Winmino.app`).
-
-To enable notarized macOS builds later, add `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD`, and `APPLE_TEAM_ID` to GitHub Actions Secrets and uncomment the corresponding `env:` lines in `.github/workflows/release.yml`.
+macOS releases are signed and notarized in `.github/workflows/release.yml` using the following GitHub Actions Secrets: `APPLE_CERTIFICATE` (base64 `.p12`), `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD` (app-specific password), and `APPLE_TEAM_ID`.
 
 ---
 

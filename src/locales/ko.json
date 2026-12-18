@@ -1,0 +1,126 @@
+{
+  "status": {
+    "itemOne": "{count}개",
+    "itemOther": "{count}개",
+    "windowOne": "창 {count}개",
+    "windowOther": "창 {count}개",
+    "summary": "{items} · {windows}",
+    "idle": "대기",
+    "placing": "배치 중",
+    "running": "실행 중"
+  },
+  "tabs": {
+    "domino": "도미노",
+    "gadget": "기믹"
+  },
+  "direction": {
+    "title": "배치 방향 전환 (배치 중 R 키 또는 마우스 휠)",
+    "ariaLabel": "배치 방향 전환 (현재 {direction})",
+    "right": "오른쪽",
+    "left": "왼쪽"
+  },
+  "items": {
+    "classic": {
+      "short": "클래식",
+      "hud": "클래식 도미노"
+    },
+    "heavy_steel": {
+      "short": "헤비 스틸",
+      "hud": "헤비 스틸"
+    },
+    "light_neon": {
+      "short": "라이트",
+      "hud": "라이트 네온"
+    },
+    "marble": {
+      "short": "구슬",
+      "hud": "구슬"
+    },
+    "ramp": {
+      "short": "경사로",
+      "hud": "경사로"
+    },
+    "trampoline": {
+      "short": "트램펄린",
+      "hud": "트램펄린"
+    },
+    "seesaw": {
+      "short": "시소",
+      "hud": "시소"
+    }
+  },
+  "actions": {
+    "placeMode": "배치 모드",
+    "exitPlaceMode": "배치 모드 끄기",
+    "knockOver": "넘어뜨리기",
+    "replay": "다시 세우기",
+    "clearAll": "모두 비우기"
+  },
+  "prefs": {
+    "triggerKey": "배치 단축키",
+    "gravitySpeed": "중력 / 속도",
+    "gravity": {
+      "earth": "1G",
+      "moon": "달",
+      "slow_mo": "슬로우"
+    },
+    "windowMotion": "창 이동 반응",
+    "motion": {
+      "attach": "고정",
+      "inertia": "관성"
+    },
+    "sound": "효과음",
+    "soundVolumeAria": "효과음 크기",
+    "soundEnableAria": "효과음 켜기",
+    "snapGuides": "스냅 가이드",
+    "snapGuidesAria": "스냅 가이드 표시",
+    "language": "언어",
+    "languageAria": "메뉴바 언어"
+  },
+  "hotkeys": {
+    "control_option": {
+      "option": "⌃⌥ Control + Option",
+      "footerHint": "⌃⌥ 클릭·드래그 · ⇧ 지우기 · ⌘⇧D 토글"
+    },
+    "option_only": {
+      "option": "⌥ Option",
+      "footerHint": "⌥ 클릭·드래그 · ⇧ 지우기 · ⌘⇧D 토글"
+    },
+    "control_shift": {
+      "option": "⌃⇧ Control + Shift",
+      "footerHint": "⌃⇧ 클릭·드래그 · ⌥ 지우기 · ⌘⇧D 토글"
+    },
+    "command_option": {
+      "option": "⌘⌥ Command + Option",
+      "footerHint": "⌘⌥ 클릭·드래그 · ⇧ 지우기 · ⌘⇧D 토글"
+    },
+    "toggle_only": {
+      "option": "⌘⇧D 토글만 사용",
+      "footerHint": "⌘⇧D 배치 토글 · ⇧ 지우기 · 우클릭 밀기"
+    }
+  },
+  "footer": {
+    "quit": "종료"
+  },
+  "updater": {
+    "label": "업데이트",
+    "check": "확인",
+    "checking": "확인 중…",
+    "upToDate": "최신 버전",
+    "unconfigured": "키 미설정",
+    "unconfiguredTitle": "tauri.conf.json에 업데이터 공개키(pubkey)를 설정해 주세요",
+    "install": "v{version} 업데이트",
+    "installTitle": "Winmino v{version} 다운로드 및 설치",
+    "downloading": "다운로드 중…",
+    "downloadingPercent": "다운로드 {percent}%",
+    "installing": "재시작 중…",
+    "retry": "다시 시도"
+  },
+  "hud": {
+    "eraseMode": "지우개 모드",
+    "eraseHint": "클릭 또는 드래그하여 삭제",
+    "hintDirectional": "클릭: 배치 · R/휠: 방향 · 우클릭: 밀기 · {eraseKey}: 지우기",
+    "hintGadget": "클릭: 배치 · 우클릭: 밀기 · {eraseKey}: 지우기",
+    "hintDomino": "클릭/드래그: 세우기 · 우클릭: 밀기 · {eraseKey}: 지우기"
+  }
+}

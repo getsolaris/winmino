@@ -1,0 +1,12 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Default capabilities for Winmino overlay and menubar popover windows",
+  "windows": ["overlay", "popover"],
+  "permissions": [
+    "core:default",
+    "global-shortcut:default",
+    "updater:default",
+    "process:allow-restart"
+  ]
+}

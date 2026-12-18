@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Winmino Overlay</title>
+    <style>
+      :root,
+      :root[data-theme="light"] {
+        color-scheme: light;
+        --hud-bg: rgba(246, 246, 248, 0.9);
+        --hud-border: rgba(0, 0, 0, 0.12);
+        --hud-text: #1d1d1f;
+        --hud-muted: rgba(29, 29, 31, 0.58);
+        --hud-sep: rgba(0, 0, 0, 0.16);
+        --hud-shadow: 0 4px 16px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+        --hud-dot: #007aff;
+        --hud-dot-erase: #ff3b30;
+      }
+
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --hud-bg: rgba(34, 34, 36, 0.9);
+        --hud-border: rgba(255, 255, 255, 0.14);
+        --hud-text: #f5f5f7;
+        --hud-muted: rgba(245, 245, 247, 0.62);
+        --hud-sep: rgba(255, 255, 255, 0.18);
+        --hud-shadow: 0 6px 20px rgba(0, 0, 0, 0.34), 0 0 0 0.5px rgba(255, 255, 255, 0.06);
+        --hud-dot: #0a84ff;
+        --hud-dot-erase: #ff453a;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          color-scheme: dark;
+          --hud-bg: rgba(34, 34, 36, 0.9);
+          --hud-border: rgba(255, 255, 255, 0.14);
+          --hud-text: #f5f5f7;
+          --hud-muted: rgba(245, 245, 247, 0.62);
+          --hud-sep: rgba(255, 255, 255, 0.18);
+          --hud-shadow: 0 6px 20px rgba(0, 0, 0, 0.34), 0 0 0 0.5px rgba(255, 255, 255, 0.06);
+          --hud-dot: #0a84ff;
+          --hud-dot-erase: #ff453a;
+        }
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: transparent;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+
+      #stage {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100vh;
+        display: block;
+      }
+
+      #hud {
+        position: fixed;
+        top: 12px;
+        left: 50%;
+        transform: translateX(-50%) translateY(-6px);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 140ms ease, transform 140ms ease;
+        background: var(--hud-bg);
+        backdrop-filter: blur(18px) saturate(160%);
+        -webkit-backdrop-filter: blur(18px) saturate(160%);
+        color: var(--hud-text);
+        border: 1px solid var(--hud-border);
+        border-radius: 999px;
+        padding: 5px 12px;
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Apple SD Gothic Neo", sans-serif;
+        font-size: 12px;
+        font-weight: 500;
+        letter-spacing: -0.01em;
+        box-shadow: var(--hud-shadow);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        white-space: nowrap;
+      }
+
+      #hud.visible {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+      }
+
+      #hud-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--hud-dot);
+        flex-shrink: 0;
+      }
+
+      #hud.erase #hud-dot {
+        background: var(--hud-dot-erase);
+      }
+
+      #hud-label {
+        font-weight: 600;
+      }
+
+      #hud-hint {
+        color: var(--hud-muted);
+        font-weight: 400;
+      }
+
+      .hud-sep {
+        width: 1px;
+        height: 11px;
+        background: var(--hud-sep);
+        flex-shrink: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="stage"></canvas>
+    <div id="hud">
+      <span id="hud-dot"></span>
+      <span id="hud-label">Place Mode</span>
+      <span class="hud-sep" aria-hidden="true"></span>
+      <span id="hud-hint">Click/Drag: Place · Right-click: Push · ⇧ Shift: Erase</span>
+    </div>
+    <script type="module" src="/src/overlay.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,126 @@
+{
+  "status": {
+    "itemOne": "{count} item",
+    "itemOther": "{count} items",
+    "windowOne": "{count} window",
+    "windowOther": "{count} windows",
+    "summary": "{items} · {windows}",
+    "idle": "Idle",
+    "placing": "Placing",
+    "running": "Running"
+  },
+  "tabs": {
+    "domino": "Dominoes",
+    "gadget": "Gadgets"
+  },
+  "direction": {
+    "title": "Flip placement direction (R key or mouse wheel)",
+    "ariaLabel": "Flip placement direction (currently {direction})",
+    "right": "Right",
+    "left": "Left"
+  },
+  "items": {
+    "classic": {
+      "short": "Classic",
+      "hud": "Classic Domino"
+    },
+    "heavy_steel": {
+      "short": "Heavy Steel",
+      "hud": "Heavy Steel"
+    },
+    "light_neon": {
+      "short": "Light",
+      "hud": "Light Neon"
+    },
+    "marble": {
+      "short": "Marble",
+      "hud": "Marble"
+    },
+    "ramp": {
+      "short": "Ramp",
+      "hud": "Ramp"
+    },
+    "trampoline": {
+      "short": "Trampoline",
+      "hud": "Trampoline"
+    },
+    "seesaw": {
+      "short": "Seesaw",
+      "hud": "Seesaw"
+    }
+  },
+  "actions": {
+    "placeMode": "Place Mode",
+    "exitPlaceMode": "Exit Place Mode",
+    "knockOver": "Knock Over",
+    "replay": "Replay",
+    "clearAll": "Clear All"
+  },
+  "prefs": {
+    "triggerKey": "Trigger Key",
+    "gravitySpeed": "Gravity / Speed",
+    "gravity": {
+      "earth": "1G",
+      "moon": "Moon",
+      "slow_mo": "Slow"
+    },
+    "windowMotion": "Window Motion",
+    "motion": {
+      "attach": "Attach",
+      "inertia": "Inertia"
+    },
+    "sound": "Sound",
+    "soundVolumeAria": "Sound volume",
+    "soundEnableAria": "Enable sound",
+    "snapGuides": "Snap Guides",
+    "snapGuidesAria": "Show snap guides",
+    "language": "Language",
+    "languageAria": "Menubar language"
+  },
+  "hotkeys": {
+    "control_option": {
+      "option": "⌃⌥ Control + Option",
+      "footerHint": "⌃⌥ Click/Drag · ⇧ Erase · ⌘⇧D Toggle"
+    },
+    "option_only": {
+      "option": "⌥ Option",
+      "footerHint": "⌥ Click/Drag · ⇧ Erase · ⌘⇧D Toggle"
+    },
+    "control_shift": {
+      "option": "⌃⇧ Control + Shift",
+      "footerHint": "⌃⇧ Click/Drag · ⌥ Erase · ⌘⇧D Toggle"
+    },
+    "command_option": {
+      "option": "⌘⌥ Command + Option",
+      "footerHint": "⌘⌥ Click/Drag · ⇧ Erase · ⌘⇧D Toggle"
+    },
+    "toggle_only": {
+      "option": "⌘⇧D Toggle Only",
+      "footerHint": "⌘⇧D Toggle · ⇧ Erase · Right-click Push"
+    }
+  },
+  "footer": {
+    "quit": "Quit"
+  },
+  "updater": {
+    "label": "Updates",
+    "check": "Check",
+    "checking": "Checking…",
+    "upToDate": "Up to date",
+    "unconfigured": "Setup required",
+    "unconfiguredTitle": "Set updater pubkey in tauri.conf.json before checking releases",
+    "install": "Update v{version}",
+    "installTitle": "Download and install Winmino v{version}",
+    "downloading": "Downloading…",
+    "downloadingPercent": "Downloading {percent}%",
+    "installing": "Restarting…",
+    "retry": "Retry"
+  },
+  "hud": {
+    "eraseMode": "Erase Mode",
+    "eraseHint": "Click or drag to erase",
+    "hintDirectional": "Click: Place · R/Wheel: Flip · Right-click: Push · {eraseKey}: Erase",
+    "hintGadget": "Click: Place · Right-click: Push · {eraseKey}: Erase",
+    "hintDomino": "Click/Drag: Place · Right-click: Push · {eraseKey}: Erase"
+  }
+}

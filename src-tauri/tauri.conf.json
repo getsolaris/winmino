@@ -1,0 +1,76 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Winmino",
+  "version": "0.1.0",
+  "identifier": "com.winmino.app",
+  "build": {
+    "beforeDevCommand": "pnpm dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "pnpm build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "macOSPrivateApi": true,
+    "windows": [
+      {
+        "label": "overlay",
+        "title": "Winmino Overlay",
+        "url": "index.html",
+        "width": 1280,
+        "height": 800,
+        "x": 0,
+        "y": 0,
+        "transparent": true,
+        "decorations": false,
+        "alwaysOnTop": true,
+        "shadow": false,
+        "skipTaskbar": true,
+        "resizable": false,
+        "focus": false,
+        "visible": true
+      },
+      {
+        "label": "popover",
+        "title": "Winmino",
+        "url": "popover.html",
+        "width": 312,
+        "height": 544,
+        "transparent": true,
+        "decorations": false,
+        "alwaysOnTop": true,
+        "shadow": true,
+        "skipTaskbar": true,
+        "resizable": false,
+        "focus": true,
+        "visible": false
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "createUpdaterArtifacts": true,
+    "targets": "all",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico",
+      "icons/icon.png"
+    ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDVBOEIyQTlCMUFBN0MyREUKUldUZXdxY2FteXFMV2tHRzdQTFF6Nzc1TlVOQ3IvaHhWYWZPeklRY21wQlpZbjBJd21qVkV6Z0EK",
+      "endpoints": [
+        "https://github.com/getsolaris/winmino/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}

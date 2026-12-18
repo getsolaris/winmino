@@ -17,6 +17,18 @@
 
 ---
 
+## Demo
+
+<p align="center">
+  <img src="./assets/demo.gif" alt="Winmino multi-window domino & Rube Goldberg cascade demo" width="100%" />
+</p>
+
+<p align="center">
+  <sub>Multi-window Rapier2D physics cascade across 4 desktop windows (Heavy Steel, Classic, Light Neon dominoes + Marbles, Ramp, and Trampoline) — <a href="./assets/demo.mp4">HD MP4 (1280×720)</a></sub>
+</p>
+
+---
+
 ## Features
 
 - **Live Window Ledge Detection** — Tracks open desktop windows in real time (with Z-order clipping) so dominoes and gadgets snap cleanly onto visible window top edges and the screen floor.
@@ -99,7 +111,7 @@ winmino/
 ├── .github/workflows/      # GitHub Actions CI (ci.yml) & Release (release.yml)
 ├── index.html              # Transparent click-through overlay entry & HUD
 ├── popover.html            # Native-style menubar popover markup
-├── assets/                 # App icon master & GitHub README banner
+├── assets/                 # App icon master, README banner, and multi-window demo (GIF/MP4)
 ├── scripts/
 │   └── release.mjs         # SemVer version sync & git release tag helper
 ├── docs/

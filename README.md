@@ -9,10 +9,21 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/getsolaris/winmino/releases/latest"><img src="https://img.shields.io/github/v/release/getsolaris/winmino?style=flat-square&color=0EA5E9" alt="Latest Release" /></a>
+  <a href="https://github.com/getsolaris/winmino/releases"><img src="https://img.shields.io/github/downloads/getsolaris/winmino/total?style=flat-square&color=6366F1" alt="Downloads" /></a>
+  <img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Windows-111827?style=flat-square&logo=apple&logoColor=white" alt="macOS and Windows" />
   <img src="https://img.shields.io/badge/Tauri-2.x-24C8DB?style=flat-square&logo=tauri&logoColor=white" alt="Tauri 2" />
   <img src="https://img.shields.io/badge/Rust-Rapier2D-DEA584?style=flat-square&logo=rust&logoColor=black" alt="Rust + Rapier2D" />
-  <img src="https://img.shields.io/badge/TypeScript-Vite-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript + Vite" />
-  <img src="https://img.shields.io/badge/macOS-Primary-111827?style=flat-square&logo=apple&logoColor=white" alt="macOS" />
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-22C55E?style=flat-square" alt="MIT License" /></a>
+</p>
+
+<p align="center">
+  <a href="#download"><strong>Download</strong></a> ·
+  <a href="#demo">Demo</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#controls--shortcuts">Controls</a> ·
+  <a href="#how-it-works">How It Works</a> ·
+  <a href="#build-from-source">Build from Source</a>
 </p>
 
 ---
@@ -24,8 +35,20 @@
 </p>
 
 <p align="center">
-  <sub>Multi-window Rapier2D physics cascade across 4 desktop windows (Heavy Steel, Classic, Light Neon dominoes + Marbles, Ramp, and Trampoline) — <a href="./assets/demo.mp4">HD MP4 (1280×720)</a></sub>
+  <sub>Multi-window Rapier2D physics cascade across 4 desktop windows (Heavy Steel, Classic, Light dominoes + Marbles, Ramp, and Trampoline) — <a href="./assets/demo.mp4">HD MP4 (1280×720)</a></sub>
 </p>
+
+---
+
+## Download
+
+Grab the latest prebuilt installer from [**GitHub Releases**](https://github.com/getsolaris/winmino/releases/latest) — lightweight native binary (~3–7 MB) with built-in auto-updates.
+
+| Platform | Installer | Notes |
+| --- | --- | --- |
+| **macOS (Apple Silicon / M1–M4)** | [`Winmino_*_aarch64.dmg`](https://github.com/getsolaris/winmino/releases/latest) | ~7.1 MB · Signed & notarized |
+| **macOS (Intel)** | [`Winmino_*_x64.dmg`](https://github.com/getsolaris/winmino/releases/latest) | ~7.5 MB · Signed & notarized |
+| **Windows (x64)** | [`Winmino_*_x64-setup.exe`](https://github.com/getsolaris/winmino/releases/latest) / `.msi` | ~3.3–4.8 MB |
 
 ---
 
@@ -67,7 +90,16 @@
 
 ---
 
-## Getting Started
+## How It Works
+
+- **Live Window Ledge & Z-Order Clipping** (`src-tauri/src/window_tracker.rs`, `platform/`) — Reads open window bounds via macOS CoreGraphics / Windows DWM and subtracts occluded spans from front windows so colliders only exist on visible window top edges.
+- **60fps Rapier2D Physics World** (`src-tauri/src/physics.rs`) — Simulates rigid-body dominoes, rolling marbles, ramps, trampolines, and revolute-joint seesaws in Rust, supporting snapshot-based instant Replay as well as `Attach` and `Inertia` window motion transfer.
+- **Click-Through Overlay Safety** (`src-tauri/src/lib.rs`, `src/overlay.ts`) — Runs as a transparent always-on-top overlay with cursor pass-through enabled by default, switching to interactive input only while holding your trigger hotkey or toggling placement mode.
+- **Procedural Web Audio** (`src/audio.ts`) — Synthesizes domino clacks, marble impacts, and spring bounces in real time from physics collision events with zero bundled audio files.
+
+---
+
+## Build from Source
 
 ### Prerequisites
 
@@ -103,11 +135,15 @@ pnpm release 0.2.0
 
 ---
 
-## Project Structure
+<details>
+<summary><strong>Project Structure &amp; Navigation Map</strong> (for contributors)</summary>
+
+### Project Structure
 
 ```text
 winmino/
 ├── AGENTS.md               # Agent constitution & governance signposts
+├── LICENSE                 # MIT license
 ├── .github/workflows/      # GitHub Actions CI (ci.yml) & Release (release.yml)
 ├── index.html              # Transparent click-through overlay entry & HUD
 ├── popover.html            # Native-style menubar popover markup
@@ -141,7 +177,7 @@ winmino/
         └── platform/       # macOS (CoreGraphics) & Windows (DWM) providers
 ```
 
-## Navigation & Verification Map
+### Navigation & Verification Map
 
 | Need | Canonical Location | Verify With |
 | --- | --- | --- |
@@ -154,3 +190,11 @@ winmino/
 | Configure releases, GitHub Actions, or in-app auto-updater | `.github/workflows/release.yml`, `.github/workflows/ci.yml`, `scripts/release.mjs`, `src/updater.ts`, `docs/RELEASE.md`, `src-tauri/tauri.conf.json`, `src-tauri/capabilities/default.json` | `pnpm release 0.2.0 --dry-run` & `cargo test --manifest-path src-tauri/Cargo.toml` |
 | Check current health, blockers, or delete-zone | `docs/STATUS.md` | Compare claims against `cargo test`, `clippy`, `pnpm build` |
 | Review past design decisions & removals | `docs/DECISIONS.md` | Cross-check referenced source files |
+
+</details>
+
+---
+
+## License
+
+Winmino is released under the [MIT License](./LICENSE).

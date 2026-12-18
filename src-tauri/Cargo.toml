@@ -3,6 +3,7 @@ name = "winmino"
 version = "0.1.1"
 description = "Desktop window overlay domino physics game"
 authors = ["Winmino"]
+license = "MIT"
 edition = "2021"
 
 [lib]

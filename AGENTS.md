@@ -9,7 +9,7 @@ One canonical owner per fact — link instead of duplicating.
 | Role | Canonical File | Purpose |
 | --- | --- | --- |
 | **Constitution** | `AGENTS.md` (this file) | Rules, verification gates, and navigation signposts |
-| **Map** | `README.md` | Project structure, controls, and task-to-file jump table |
+| **Map (EN / KO)** | `README.md`, `README.ko.md` | Project structure, controls, downloads, and task-to-file jump table (kept in English/Korean lockstep) |
 | **Status** | `docs/STATUS.md` | Verified health baseline, known blockers, active milestones, and delete-zone |
 | **History** | `docs/DECISIONS.md` | Durable architecture/UX decisions and intentional removals |
 
@@ -34,6 +34,7 @@ Documents in `README.md` and `docs/` are **not** loaded automatically by a hook.
 - **Native macOS UI restraint**: Keep the menubar popover and overlay HUD aligned with native macOS styling (`prefers-color-scheme`, single system accent, 1px hairline dividers, compact SF Pro typography). Do not reintroduce dark-navy glassmorphism, gradient pill badges, or neon borders (see `docs/STATUS.md` Delete-Zone).
 - **Cursor pass-through safety**: Never persist `placement_mode: true` across launches; `settings.rs` must always reset `placement_mode` to `false` on load/save.
 - **Physics & Input safety**: Validate finite floats (`is_finite()`) at IPC boundaries, clean up paired Rapier bodies/anchors on erase/clear/replay, and preserve non-conflicting erase modifiers (`ControlShift` -> `Option` erase; all others -> `Shift` erase).
+- **Bilingual README lockstep (Mandatory)**: Whenever any change affects user-facing behavior, features, shortcuts, downloads, demos, architecture, or project structure, you **MUST** update **both** `README.md` (English) and `README.ko.md` (Korean) together in the same change. Never update only one language README.
 
 ## Required Verification Before Finishing Changes
 
@@ -51,7 +52,7 @@ npx tsc --noEmit && pnpm build
 
 Update **only** the role affected by your change:
 
-- Added, moved, or renamed modules/shortcuts -> update `README.md`.
+- **Any change affecting features, controls/shortcuts, downloads, demos, or added/moved/renamed modules -> MUST update both `README.md` and `README.ko.md` together.**
 - Milestone progress, verification baseline, blocker, or intentional removal changed -> update `docs/STATUS.md`.
 - Hard-to-reverse architecture/UX decision, intentional removal, or material incident -> append a dated entry in `docs/DECISIONS.md`.
 - Routine bug fixes with unchanged structure/boundaries -> no governance doc edit required.

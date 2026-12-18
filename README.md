@@ -5,7 +5,12 @@
 <h1 align="center">Winmino</h1>
 
 <p align="center">
-  <strong>Desktop Window Dominoes</strong> — Place 2D physics dominoes and Rube Goldberg gadgets directly on top of your open desktop windows and watch them cascade across your screen.
+  <strong>English</strong> · <a href="./README.ko.md">한국어</a>
+</p>
+
+<p align="center">
+  <strong>Desktop Window Dominoes</strong> — Place 2D physics dominoes and Rube Goldberg gadgets directly on top of your open desktop windows and watch them cascade across your screen.<br />
+  <sub><em>Bored waiting for your AI agent or build to finish? Give it a try whenever you're bored staring at <code>Thinking...</code></em></sub>
 </p>
 
 <p align="center">
@@ -35,7 +40,7 @@
 </p>
 
 <p align="center">
-  <sub>Multi-window Rapier2D physics cascade across 4 desktop windows (Heavy Steel, Classic, Light dominoes + Marbles, Ramp, and Trampoline) — <a href="./assets/demo.mp4">HD MP4 (1280×720)</a></sub>
+  <sub>Multi-window Rapier2D physics cascade across 4 desktop windows + instant <code>⌘⇧R</code> Replay + <code>Inertia</code> window drag — <a href="./assets/demo.mp4">HD 1080p MP4 with sound (60fps)</a></sub>
 </p>
 
 ---
@@ -144,6 +149,8 @@ pnpm release 0.2.0
 winmino/
 ├── AGENTS.md               # Agent constitution & governance signposts
 ├── LICENSE                 # MIT license
+├── README.md               # English documentation & navigation map
+├── README.ko.md            # Korean documentation & navigation map
 ├── .github/workflows/      # GitHub Actions CI (ci.yml) & Release (release.yml)
 ├── index.html              # Transparent click-through overlay entry & HUD
 ├── popover.html            # Native-style menubar popover markup

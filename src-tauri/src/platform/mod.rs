@@ -56,6 +56,7 @@ pub fn detect_system_theme() -> Option<SystemTheme> {
     }
 }
 
+#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
 pub fn union_display_bounds(rects: &[DisplayBounds]) -> Option<DisplayBounds> {
     let mut min_x = f32::INFINITY;
     let mut min_y = f32::INFINITY;

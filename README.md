@@ -59,23 +59,31 @@ Grab the latest prebuilt installer from [**GitHub Releases**](https://github.com
 
 ## Features
 
-- **Live Window Ledge Detection** — Tracks open desktop windows in real time (with Z-order clipping) so dominoes and gadgets snap cleanly onto visible window top edges and the screen floor.
+- **Live Multi-Monitor Window Ledge Detection** — Tracks open desktop windows across all connected displays in real time (with Z-order clipping, display hot-plug auto-resize, and Windows HiDPI + `DWMWA_CLOAKED` filtering) so dominoes and gadgets snap cleanly onto visible window top edges and the virtual screen floor.
 - **3 Domino Types**
   - **Classic** — Balanced ivory dominoes for standard chain reactions.
   - **Heavy Steel** — High-density, high-momentum tiles that knock through heavy setups.
   - **Light** — Lightweight, bouncy tiles for fast cascades.
-- **4 Physics Gadgets (Rube Goldberg)**
+- **7 Physics Gadgets (Rube Goldberg)**
   - **Marble** — Rolls along window ledges and launches off edges in parabolic arcs.
   - **Ramp** — Bridges gaps between windows or accelerates marbles down inclines.
   - **Trampoline** — High-restitution spring pad that bounces falling items onto higher or adjacent windows.
   - **Seesaw** — Pivoting lever joint that launches objects on the opposite side on impact.
-- **Physics & Window Controls**
-  - Gravity & speed presets: **Earth (1G)**, **Moon (0.2G)**, and **Slow Motion (0.35x)**.
+  - **Spinner** — Free-spinning 4-blade pinwheel that bats and deflects falling items.
+  - **Portal** — Paired entry/exit portals that teleport marbles and dominoes across windows for infinite loops.
+  - **Goal Bell** — Finish bell that rings with harmonic chimes, confetti, and a run summary (`fallen count` & `elapsed time`).
+- **Auto-Fill, Trigger Webhook & Course Sharing**
+  - **Auto-Fill** — One-click course generator that lays out dominoes, marbles, bridging ramps, and a Goal Bell across your open windows.
+  - **Local Trigger Hook (`127.0.0.1:47821`)** — Trigger the cascade automatically when an AI agent or build finishes (`curl -s -X POST "http://127.0.0.1:47821/trigger?auto=1"`), with one-click `Copy curl` in the popover and CSRF origin protection.
+  - **Course Copy / Paste JSON** — Export and share screen-normalized course blueprints via clipboard.
+- **Physics, Audio & Window Controls**
+  - Gravity & speed presets: **Earth (1G)**, **Moon (0.2G)**, **Slow Motion (0.35x)**, plus optional **Auto Slow-Mo** highlights on trampoline jumps, portal warps, and goal strikes.
   - Window motion reaction: **Attach** (items move with dragged windows) or **Inertia** (moving windows impart momentum).
+  - **Musical Dominoes (`♪ Musical`)** — Toggle between realistic procedural clacks and an ascending C-major pentatonic marimba scale in Web Audio.
   - **Replay** — Instant snapshot restore to reset every domino and gadget back to its starting pose.
 - **Native Menubar Experience**
   - Animated menubar tray icon reflecting idle, placement, and falling states, kept templated on macOS to match light/dark menu bars.
-  - Compact native-style popover with live light/dark system appearance sync, JSON-based English (default) / Korean localization, persistent settings, and procedural Web Audio clack/impact sounds.
+  - Compact native-style popover with macOS `NSVisualEffectView` vibrancy, live light/dark system appearance sync, JSON-based English (default) / Korean localization, persistent settings, and procedural Web Audio clack/musical sounds.
 
 ---
 
@@ -86,7 +94,7 @@ Grab the latest prebuilt installer from [**GitHub Releases**](https://github.com
 | Place domino / gadget | Hold `⌃⌥` (`Control + Option`) + Left-click / Drag |
 | Push / knock over | Hold trigger key + Right-click Drag |
 | Erase items | Hold `⇧` (`Shift`) while interactive (`⌥` when using `⌃⇧` trigger) |
-| Flip direction (Marble / Ramp / Trampoline) | Press `R` or scroll mouse wheel while interactive |
+| Flip direction (Marble / Ramp / Trampoline / Portal) | Press `R` (works even while unfocused) or scroll mouse wheel while interactive |
 | Toggle persistent placement mode | `⌘⇧D` |
 | Replay (restore snapshot) | `⌘⇧R` |
 | Clear all items | `⌘⇧C` |
@@ -97,10 +105,11 @@ Grab the latest prebuilt installer from [**GitHub Releases**](https://github.com
 
 ## How It Works
 
-- **Live Window Ledge & Z-Order Clipping** (`src-tauri/src/window_tracker.rs`, `platform/`) — Reads open window bounds via macOS CoreGraphics / Windows DWM and subtracts occluded spans from front windows so colliders only exist on visible window top edges.
-- **60fps Rapier2D Physics World** (`src-tauri/src/physics.rs`) — Simulates rigid-body dominoes, rolling marbles, ramps, trampolines, and revolute-joint seesaws in Rust, supporting snapshot-based instant Replay as well as `Attach` and `Inertia` window motion transfer.
+- **Live Multi-Monitor Ledge & Z-Order Clipping** (`src-tauri/src/window_tracker.rs`, `platform/`) — Unions active displays on macOS CoreGraphics / Windows Virtual Screen (with HiDPI scaling & `DWMWA_CLOAKED` filtering), auto-resizes the overlay on monitor hot-plug, offsets negative-origin displays seamlessly, and subtracts occluded spans from front windows.
+- **60fps Rapier2D Physics World** (`src-tauri/src/physics.rs`) — Simulates rigid-body dominoes, rolling marbles, ramps, trampolines, revolute-joint seesaws & spinners, paired sensor portals, and goal bells in Rust, supporting Auto-Fill course generation, normalized JSON course import/export, Auto Slow-Mo highlights, and `Attach` / `Inertia` window motion transfer.
+- **Loopback Trigger Webhook** (`src-tauri/src/webhook.rs`) — Lightweight `127.0.0.1` HTTP server (`POST /trigger`, `/auto`, `/replay`, `/clear`, `GET /status`, `/health`) with `Origin` header rejection for browser CSRF protection so shell commands and AI agent hooks can trigger cascades safely.
 - **Click-Through Overlay Safety** (`src-tauri/src/lib.rs`, `src/overlay.ts`) — Runs as a transparent always-on-top overlay with cursor pass-through enabled by default, switching to interactive input only while holding your trigger hotkey or toggling placement mode.
-- **Procedural Web Audio** (`src/audio.ts`) — Synthesizes domino clacks, marble impacts, and spring bounces in real time from physics collision events with zero bundled audio files.
+- **Procedural Web Audio** (`src/audio.ts`) — Synthesizes realistic domino clacks, ascending pentatonic musical notes (`♪ Musical`), marble impacts, spring bounces, portal warps, and harmonic goal chimes in real time with zero bundled audio files.
 
 ---
 
@@ -177,7 +186,8 @@ winmino/
     └── src/
         ├── lib.rs          # Tauri commands, global shortcuts, 60fps loop
         ├── models.rs       # Shared serde types, hotkeys, PlaceableKind specs
-        ├── physics.rs      # Rapier2D world, gadgets, snapshot/replay
+        ├── physics.rs      # Rapier2D world, gadgets, Auto-Fill, course JSON, replay
+        ├── webhook.rs      # Loopback HTTP trigger server (127.0.0.1) for CLI/agent hooks
         ├── window_tracker.rs # Z-order ledge clipping & velocity tracking
         ├── tray.rs         # Animated menubar tray icon & popover anchor
         ├── settings.rs     # Persistent JSON settings store
@@ -188,7 +198,8 @@ winmino/
 
 | Need | Canonical Location | Verify With |
 | --- | --- | --- |
-| Modify physics, gadgets, or replay | `src-tauri/src/physics.rs`, `src-tauri/src/models.rs` | `cargo test --manifest-path src-tauri/Cargo.toml` |
+| Modify physics, gadgets, Auto-Fill, or course JSON | `src-tauri/src/physics.rs`, `src-tauri/src/models.rs` | `cargo test --manifest-path src-tauri/Cargo.toml` |
+| Modify local HTTP trigger webhook | `src-tauri/src/webhook.rs`, `src-tauri/src/lib.rs` | `cargo test --manifest-path src-tauri/Cargo.toml` |
 | Change trigger hotkeys or settings persistence | `src-tauri/src/models.rs`, `src-tauri/src/settings.rs`, `src-tauri/src/lib.rs`, `src-tauri/src/platform/` | `cargo test --manifest-path src-tauri/Cargo.toml` |
 | Adjust window ledge detection / Z-order clipping | `src-tauri/src/window_tracker.rs`, `src-tauri/src/platform/` | `cargo test --manifest-path src-tauri/Cargo.toml` |
 | Update overlay rendering, HUD, or trajectory preview | `src/overlay.ts`, `index.html`, `src/types.ts` | `npx tsc --noEmit && pnpm build` |

@@ -1,8 +1,16 @@
 export type DominoKind = "classic" | "heavy_steel" | "light_neon";
-export type GadgetKind = "marble" | "ramp" | "trampoline" | "seesaw";
+export type GadgetKind =
+  | "marble"
+  | "ramp"
+  | "trampoline"
+  | "seesaw"
+  | "spinner"
+  | "portal"
+  | "goal_bell";
 export type PlaceableKind = DominoKind | GadgetKind;
 export type GravityPreset = "earth" | "moon" | "slow_mo";
 export type WindowMotionMode = "attach" | "inertia";
+export type SoundMode = "realistic" | "musical";
 export type AppLanguage = "en" | "ko";
 export type SystemTheme = "light" | "dark";
 export type TriggerHotkey =
@@ -64,8 +72,12 @@ export interface AppSettings {
   window_motion: WindowMotionMode;
   sound_enabled: boolean;
   sound_volume: number;
+  sound_mode?: SoundMode;
   placement_mode: boolean;
   show_window_guides: boolean;
+  auto_slow_mo?: boolean;
+  webhook_enabled?: boolean;
+  webhook_port?: number;
   trigger_hotkey: TriggerHotkey;
   language?: AppLanguage;
 }
@@ -91,6 +103,16 @@ export interface DominoRenderState {
   direction?: number;
   sleeping: boolean;
   bounce?: number;
+  pair_id?: number | null;
+}
+
+export interface RunStats {
+  fallen_count: number;
+  total_dominoes: number;
+  chain_elapsed_secs: number;
+  goal_reached: boolean;
+  goal_reached_seq: number;
+  slowmo_active: boolean;
 }
 
 export interface ClackEvent {
@@ -113,10 +135,14 @@ export interface FramePayload {
   show_window_guides: boolean;
   sound_enabled: boolean;
   sound_volume: number;
+  sound_mode?: SoundMode;
   trigger_hotkey: TriggerHotkey;
   gravity?: GravityPreset;
   placement_direction?: number;
   language?: AppLanguage;
+  run_stats?: RunStats;
+  display_origin_x?: number;
+  display_origin_y?: number;
 }
 
 export interface UiStatus {
@@ -126,6 +152,8 @@ export interface UiStatus {
   can_replay: boolean;
   window_count: number;
   placement_direction?: number;
+  webhook_active?: boolean;
+  run_stats?: RunStats;
 }
 
 export interface PlaceableVisualSpec {
@@ -235,6 +263,45 @@ export const PLACEABLE_SPECS: Record<PlaceableKind, PlaceableVisualSpec> = {
     stroke: "#5c3d24",
     pipColor: "#3f2a18",
     particleColor: "#ddb892",
+  },
+  spinner: {
+    label: "Spinner",
+    category: "gadget",
+    width: 68,
+    height: 68,
+    autoSpacing: 76,
+    supportsDirection: false,
+    fillTop: "#e2e8f0",
+    fillBottom: "#94a3b8",
+    stroke: "#334155",
+    pipColor: "#0f172a",
+    particleColor: "#cbd5e1",
+  },
+  portal: {
+    label: "Portal",
+    category: "gadget",
+    width: 36,
+    height: 44,
+    autoSpacing: 52,
+    supportsDirection: true,
+    fillTop: "#38bdf8",
+    fillBottom: "#6366f1",
+    stroke: "#312e81",
+    pipColor: "#ffffff",
+    particleColor: "#818cf8",
+  },
+  goal_bell: {
+    label: "Goal Bell",
+    category: "gadget",
+    width: 34,
+    height: 44,
+    autoSpacing: 48,
+    supportsDirection: false,
+    fillTop: "#fbbf24",
+    fillBottom: "#d97706",
+    stroke: "#78350f",
+    pipColor: "#fef3c7",
+    particleColor: "#f59e0b",
   },
 };
 

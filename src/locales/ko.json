@@ -47,6 +47,18 @@
     "seesaw": {
       "short": "시소",
       "hud": "시소"
+    },
+    "spinner": {
+      "short": "풍차",
+      "hud": "풍차"
+    },
+    "portal": {
+      "short": "포털",
+      "hud": "포털"
+    },
+    "goal_bell": {
+      "short": "피니시 벨",
+      "hud": "피니시 벨"
     }
   },
   "actions": {
@@ -54,7 +66,16 @@
     "exitPlaceMode": "배치 모드 끄기",
     "knockOver": "넘어뜨리기",
     "replay": "다시 세우기",
-    "clearAll": "모두 비우기"
+    "clearAll": "모두 비우기",
+    "autoFill": "자동 배치",
+    "autoFillTitle": "열린 창 위를 따라 도미노 코스를 자동 배치합니다",
+    "copyCourse": "코스 복사",
+    "copyCourseTitle": "현재 코스 JSON을 클립보드에 복사합니다",
+    "pasteCourse": "불러오기",
+    "pasteCourseTitle": "클립보드의 코스 JSON을 불러옵니다",
+    "copied": "복사됨",
+    "loaded": "불러옴",
+    "invalid": "형식 오류"
   },
   "prefs": {
     "triggerKey": "배치 단축키",
@@ -72,8 +93,20 @@
     "sound": "효과음",
     "soundVolumeAria": "효과음 크기",
     "soundEnableAria": "효과음 켜기",
+    "soundStyle": "사운드 모드",
+    "soundModes": {
+      "realistic": "기본",
+      "musical": "♪ 음계"
+    },
+    "autoSlowMo": "자동 슬로우",
+    "autoSlowMoAria": "점프·포털·피니시 순간 자동 슬로우모션 연출",
     "snapGuides": "스냅 가이드",
     "snapGuidesAria": "스냅 가이드 표시",
+    "webhook": "트리거 훅",
+    "webhookAria": "로컬 127.0.0.1 HTTP 트리거 웹훅 활성화",
+    "webhookCopy": "curl 복사",
+    "webhookCopied": "복사됨",
+    "webhookTitle": "AI 에이전트/빌드 완료 트리거용 curl 명령 복사",
     "language": "언어",
     "languageAria": "메뉴바 언어"
   },
@@ -121,6 +154,8 @@
     "eraseHint": "클릭 또는 드래그하여 삭제",
     "hintDirectional": "클릭: 배치 · R/휠: 방향 · 우클릭: 밀기 · {eraseKey}: 지우기",
     "hintGadget": "클릭: 배치 · 우클릭: 밀기 · {eraseKey}: 지우기",
-    "hintDomino": "클릭/드래그: 세우기 · 우클릭: 밀기 · {eraseKey}: 지우기"
+    "hintDomino": "클릭/드래그: 세우기 · 우클릭: 밀기 · {eraseKey}: 지우기",
+    "goalReached": "피니시 달성!",
+    "goalMeta": "{fallen}개 쓰러짐 · {seconds}초"
   }
 }

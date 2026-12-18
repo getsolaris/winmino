@@ -1,7 +1,7 @@
 :root,
 :root[data-theme="light"] {
   color-scheme: light;
-  --panel-bg: rgba(246, 246, 248, 0.94);
+  --panel-bg: rgba(246, 246, 248, 0.76);
   --panel-border: rgba(0, 0, 0, 0.12);
   --separator: rgba(0, 0, 0, 0.08);
   --control-bg: rgba(0, 0, 0, 0.05);
@@ -23,7 +23,7 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --panel-bg: rgba(36, 36, 38, 0.94);
+  --panel-bg: rgba(36, 36, 38, 0.76);
   --panel-border: rgba(255, 255, 255, 0.14);
   --separator: rgba(255, 255, 255, 0.09);
   --control-bg: rgba(255, 255, 255, 0.075);
@@ -46,7 +46,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --panel-bg: rgba(36, 36, 38, 0.94);
+    --panel-bg: rgba(36, 36, 38, 0.76);
     --panel-border: rgba(255, 255, 255, 0.14);
     --separator: rgba(255, 255, 255, 0.09);
     --control-bg: rgba(255, 255, 255, 0.075);
@@ -188,10 +188,10 @@ h1 {
 
 /* Sections */
 .section {
-  padding: 10px 12px;
+  padding: 8px 12px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 .section-head {
@@ -243,11 +243,21 @@ h1 {
 }
 
 .swatch-grid.gadget-cols .swatch-btn {
-  padding: 7px 2px 6px;
+  padding: 5px 2px 4px;
+  gap: 3px;
+}
+
+.swatch-grid.gadget-cols .swatch-preview {
+  height: 20px;
+}
+
+.swatch-grid.gadget-cols .gadget-svg {
+  width: 19px;
+  height: 19px;
 }
 
 .swatch-grid.gadget-cols .swatch-name {
-  font-size: 10.5px;
+  font-size: 10px;
 }
 
 .swatch-grid[hidden] {
@@ -352,18 +362,32 @@ h1 {
   gap: 6px;
 }
 
+.utility-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+
 .btn {
   appearance: none;
   border: 1px solid var(--separator);
   background: var(--control-bg);
   color: var(--text);
   border-radius: 7px;
-  height: 29px;
+  height: 28px;
   padding: 0 10px;
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
   transition: background 110ms ease, opacity 110ms ease;
+}
+
+.btn.compact {
+  height: 24px;
+  padding: 0 6px;
+  font-size: 11px;
+  border-radius: 6px;
+  white-space: nowrap;
 }
 
 .btn:hover:not(:disabled) {
@@ -400,7 +424,9 @@ h1 {
 
 /* Preference Rows */
 .list-section {
-  gap: 7px;
+  gap: 5px;
+  overflow-y: auto;
+  min-height: 0;
 }
 
 .pref-row {
@@ -408,7 +434,8 @@ h1 {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  min-height: 26px;
+  min-height: 24px;
+  flex-shrink: 0;
 }
 
 .pref-label {

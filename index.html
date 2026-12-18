@@ -122,6 +122,51 @@
         background: var(--hud-sep);
         flex-shrink: 0;
       }
+
+      #goal-toast {
+        position: fixed;
+        top: 50px;
+        left: 50%;
+        transform: translateX(-50%) translateY(-6px);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 180ms ease, transform 180ms ease;
+        background: var(--hud-bg);
+        backdrop-filter: blur(18px) saturate(160%);
+        -webkit-backdrop-filter: blur(18px) saturate(160%);
+        color: var(--hud-text);
+        border: 1px solid var(--hud-border);
+        border-radius: 999px;
+        padding: 5px 13px;
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Apple SD Gothic Neo", sans-serif;
+        font-size: 12px;
+        font-weight: 500;
+        letter-spacing: -0.01em;
+        box-shadow: var(--hud-shadow);
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+      }
+
+      #goal-toast.visible {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+      }
+
+      #goal-toast-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #ff9500;
+        flex-shrink: 0;
+      }
+
+      #goal-toast-meta {
+        color: var(--hud-muted);
+        font-weight: 400;
+      }
     </style>
   </head>
   <body>
@@ -131,6 +176,12 @@
       <span id="hud-label">Place Mode</span>
       <span class="hud-sep" aria-hidden="true"></span>
       <span id="hud-hint">Click/Drag: Place · Right-click: Push · ⇧ Shift: Erase</span>
+    </div>
+    <div id="goal-toast" aria-live="polite">
+      <span id="goal-toast-dot"></span>
+      <span id="goal-toast-title">Goal Reached</span>
+      <span class="hud-sep" aria-hidden="true"></span>
+      <span id="goal-toast-meta">0 fallen · 0.0s</span>
     </div>
     <script type="module" src="/src/overlay.ts"></script>
   </body>

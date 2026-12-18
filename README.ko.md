@@ -59,23 +59,31 @@
 
 ## 주요 기능
 
-- **실시간 창 경계 감지 (Z-order 클리핑)** — 열려 있는 데스크톱 창을 실시간으로 추적하고 앞 창에 가려진 구간은 잘라내어, 실제로 보이는 창 상단 경계와 화면 바닥에만 깔끔하게 스냅됩니다.
+- **실시간 멀티 모니터 창 경계 감지 (Z-order 클리핑)** — 연결된 모든 모니터의 열려 있는 창을 실시간으로 추적하며(Z-order 클리핑, 디스플레이 핫플러그 자동 리사이즈, Windows HiDPI 및 `DWMWA_CLOAKED` 필터링 포함), 실제로 보이는 창 상단 경계와 화면 바닥에만 깔끔하게 스냅됩니다.
 - **3가지 도미노 타입**
   - **Classic** — 균형 잡힌 기본 아이보리 도미노.
   - **Heavy Steel** — 밀도와 운동량이 높은 묵직한 강철 도미노.
   - **Light** — 가볍고 경쾌하게 연쇄 전도되는 라이트 도미노.
-- **4가지 물리 장치 (루브 골드버그)**
+- **7가지 물리 장치 (루브 골드버그)**
   - **Marble (구슬)** — 창 상단을 굴러가다 모서리에서 포물선을 그리며 낙하합니다.
   - **Ramp (경사로)** — 창과 창 사이의 간격을 잇거나 구슬을 가속합니다.
   - **Trampoline (트램펄린)** — 떨어진 구슬이나 도미노를 인접한 높은 창으로 튕겨 올립니다.
   - **Seesaw (시소)** — 회전축(Revolute joint) 지렛대로 반대편 물체를 쏘아 올립니다.
-- **물리 및 창 연동 컨트롤**
-  - 중력 및 속도 프리셋: **Earth (1G)**, **Moon (0.2G)**, **Slow Motion (0.35x)**.
+  - **Spinner (풍차)** — 360° 자유 회전하는 4날 풍차로 떨어지는 물체를 튕겨내거나 방향을 바꿉니다.
+  - **Portal (포털)** — 쌍으로 연결된 입구/출구 포털로 구슬과 도미노를 다른 창으로 순간이동시켜 무한 루프를 만듭니다.
+  - **Goal Bell (피니시 벨)** — 닿으면 맑은 하모닉 종소리·컨페티와 함께 결과 요약(쓰러진 개수·소요 시간)을 표시합니다.
+- **자동 배치, 트리거 웹훅 & 코스 공유**
+  - **자동 배치 (Auto-Fill)** — 버튼 한 번으로 열려 있는 창 상단을 따라 도미노·구슬·연결 경사로·피니시 벨 코스를 자동 생성합니다.
+  - **로컬 트리거 훅 (`127.0.0.1:47821`)** — AI 에이전트나 빌드가 완료되면 자동으로 첫 도미노를 쓰러뜨립니다 (`curl -s -X POST "http://127.0.0.1:47821/trigger?auto=1"`). 팝오버 원클릭 `curl 복사` 및 브라우저 CSRF(`Origin`) 차단을 지원합니다.
+  - **코스 JSON 복사 / 불러오기** — 화면 정규화 좌표 기반의 코스 청사진 JSON을 클립보드로 저장·공유합니다.
+- **물리, 사운드 및 창 연동 컨트롤**
+  - 중력 및 속도 프리셋: **Earth (1G)**, **Moon (0.2G)**, **Slow Motion (0.35x)**, 점프·포털·피니시 순간 **자동 슬로우모션** 하이라이트.
   - 창 이동 반응 모드: **Attach** (창을 옮기면 위 도미노가 함께 이동) / **Inertia** (창을 움직여 관성으로 도미노를 밀어냄).
+  - **음계 도미노 (`♪ 음계`)** — 기본 타격음과 상승하는 C-메이저 펜타토닉 마림바 음계 모드를 자유롭게 전환합니다.
   - **Replay** — 스냅샷 기반 즉시 복원으로 모든 도미노와 장치를 원래 위치로 되돌립니다.
 - **네이티브 메뉴바 경험**
   - 대기·배치·낙하 상태를 반영하는 애니메이션 메뉴바 아이콘 (macOS 라이트/다크 메뉴바 자동 대응).
-  - 시스템 라이트/다크 모드 실시간 동기화, 영어/한국어 UI 다국어 지원, 설정 자동 저장, Web Audio 프로시저럴 타격음.
+  - macOS 네이티브 `NSVisualEffectView` Vibrancy 반투명 팝오버, 시스템 라이트/다크 모드 실시간 동기화, 영어/한국어 UI 다국어 지원, 설정 자동 저장, Web Audio 프로시저럴 타격음/음계 사운드.
 
 ---
 
@@ -86,7 +94,7 @@
 | 도미노 / 장치 배치 | `⌃⌥` (`Control + Option`) 누른 채 좌클릭 / 드래그 |
 | 도미노 밀기 (넘어뜨리기) | 트리거 키 누른 채 우클릭 드래그 |
 | 항목 지우기 | 조작 상태에서 `⇧` (`Shift`) 누르기 (`⌃⇧` 트리거 사용 시 `⌥`) |
-| 방향 전환 (구슬 / 경사로 / 트램펄린) | 조작 상태에서 `R` 키 또는 마우스 휠 스크롤 |
+| 방향 전환 (구슬 / 경사로 / 트램펄린 / 포털) | 조작 상태에서 `R` 키(비포커스 상태에서도 동작) 또는 마우스 휠 스크롤 |
 | 배치 모드 고정 토글 | `⌘⇧D` |
 | 리플레이 (스냅샷 복원) | `⌘⇧R` |
 | 모든 항목 지우기 | `⌘⇧C` |
@@ -97,10 +105,11 @@
 
 ## 동작 원리
 
-- **실시간 창 추적 및 Z-order 클리핑** (`src-tauri/src/window_tracker.rs`, `platform/`) — macOS CoreGraphics / Windows DWM으로 열려 있는 창 영역을 조회하고 앞 창에 가려진 구간을 제거해, 실제로 보이는 창 상단에만 콜라이더를 생성합니다.
-- **60fps Rapier2D 물리 엔진** (`src-tauri/src/physics.rs`) — Rust에서 강체 도미노, 구슬, 경사로, 트램펄린, 회전축 시소를 시뮬레이션하며 스냅샷 기반 즉시 리플레이와 `Attach` / `Inertia` 창 이동 연동을 처리합니다.
+- **실시간 멀티 모니터 창 추적 및 Z-order 클리핑** (`src-tauri/src/window_tracker.rs`, `platform/`) — macOS CoreGraphics / Windows 가상 데스크톱(HiDPI 스케일링 및 `DWMWA_CLOAKED` 필터 포함)으로 모든 활성 디스플레이 영역을 통합하고, 모니터 핫플러그 시 오버레이를 자동 리사이즈하며 앞 창에 가려진 구간을 제거해 콜라이더를 생성합니다.
+- **60fps Rapier2D 물리 엔진** (`src-tauri/src/physics.rs`) — Rust에서 강체 도미노, 구슬, 경사로, 트램펄린, 회전축 시소·풍차, 쌍으로 연결된 센서 포털, 피니시 벨을 시뮬레이션하며 자동 코스 배치, 정규화 코스 JSON 복사/불러오기, 자동 슬로우모션 하이라이트, `Attach` / `Inertia` 창 이동 연동을 처리합니다.
+- **로컬 루프백 트리거 웹훅** (`src-tauri/src/webhook.rs`) — 경량 `127.0.0.1` HTTP 서버(`POST /trigger`, `/auto`, `/replay`, `/clear`, `GET /status`, `/health`)를 제공하며 `Origin` 헤더 차단으로 브라우저 CSRF를 방지해 CLI·AI 에이전트 훅에서 안전하게 연쇄 반응을 트리거합니다.
 - **클릭 투과(Click-Through) 안전 오버레이** (`src-tauri/src/lib.rs`, `src/overlay.ts`) — 평소에는 항상 위 투명 오버레이가 클릭을 그대로 통과시켜 작업을 방해하지 않으며, 트리거 키를 누르거나 배치 모드를 켰을 때만 입력을 받습니다.
-- **프로시저럴 Web Audio 사운드** (`src/audio.ts`) — 외부 오디오 파일 없이 물리 충돌 이벤트에서 도미노 타격음, 구슬 충돌음, 트램펄린 스프링 소리를 실시간으로 합성합니다.
+- **프로시저럴 Web Audio 사운드** (`src/audio.ts`) — 외부 오디오 파일 없이 도미노 타격음, 상승하는 펜타토닉 음계(`♪ 음계`), 구슬 충돌음, 트램펄린 스프링, 포털 워프, 피니시 벨 하모닉 차임을 실시간으로 합성합니다.
 
 ---
 
@@ -177,7 +186,8 @@ winmino/
     └── src/
         ├── lib.rs          # Tauri 커맨드, 글로벌 단축키, 60fps 루프
         ├── models.rs       # 공유 serde 타입, 단축키, PlaceableKind 스펙
-        ├── physics.rs      # Rapier2D 월드, 장치, 스냅샷/리플레이
+        ├── physics.rs      # Rapier2D 월드, 장치, 자동 배치, 코스 JSON, 리플레이
+        ├── webhook.rs      # CLI/에이전트 훅용 루프백 HTTP 트리거 서버 (127.0.0.1)
         ├── window_tracker.rs # Z-order 창 경계 클리핑 및 이동 속도 추적
         ├── tray.rs         # 애니메이션 메뉴바 트레이 아이콘 및 팝오버 앵커
         ├── settings.rs     # 영구 JSON 설정 저장소
@@ -188,7 +198,8 @@ winmino/
 
 | 작업 | 담당 파일 | 검증 명령 |
 | --- | --- | --- |
-| 물리, 장치, 리플레이 수정 | `src-tauri/src/physics.rs`, `src-tauri/src/models.rs` | `cargo test --manifest-path src-tauri/Cargo.toml` |
+| 물리, 장치, 자동 배치, 코스 JSON 수정 | `src-tauri/src/physics.rs`, `src-tauri/src/models.rs` | `cargo test --manifest-path src-tauri/Cargo.toml` |
+| 로컬 HTTP 트리거 웹훅 수정 | `src-tauri/src/webhook.rs`, `src-tauri/src/lib.rs` | `cargo test --manifest-path src-tauri/Cargo.toml` |
 | 트리거 단축키 또는 설정 저장 변경 | `src-tauri/src/models.rs`, `src-tauri/src/settings.rs`, `src-tauri/src/lib.rs`, `src-tauri/src/platform/` | `cargo test --manifest-path src-tauri/Cargo.toml` |
 | 창 경계 감지 / Z-order 클리핑 조정 | `src-tauri/src/window_tracker.rs`, `src-tauri/src/platform/` | `cargo test --manifest-path src-tauri/Cargo.toml` |
 | 오버레이 렌더링, HUD, 궤적 프리뷰 수정 | `src/overlay.ts`, `index.html`, `src/types.ts` | `npx tsc --noEmit && pnpm build` |

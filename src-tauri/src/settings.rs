@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use tauri::{AppHandle, Manager};
 
-use crate::models::AppSettings;
+use crate::models::{AppSettings, DEFAULT_WEBHOOK_PORT};
 
 pub fn settings_path(app: &AppHandle) -> Option<PathBuf> {
     app.path()
@@ -21,6 +21,14 @@ fn sanitize_volume(volume: f32) -> f32 {
     }
 }
 
+fn sanitize_port(port: u16) -> u16 {
+    if port < 1024 {
+        DEFAULT_WEBHOOK_PORT
+    } else {
+        port
+    }
+}
+
 pub fn load_settings_from_path(path: &Path) -> AppSettings {
     let Ok(raw) = fs::read_to_string(path) else {
         return AppSettings::default();
@@ -29,6 +37,7 @@ pub fn load_settings_from_path(path: &Path) -> AppSettings {
     // Never start in locked placement mode on app launch so cursor pass-through works immediately.
     settings.placement_mode = false;
     settings.sound_volume = sanitize_volume(settings.sound_volume);
+    settings.webhook_port = sanitize_port(settings.webhook_port);
     settings
 }
 
@@ -40,6 +49,7 @@ pub fn save_settings_to_path(path: &Path, settings: &AppSettings) -> io::Result<
     let mut persisted = settings.clone();
     persisted.placement_mode = false;
     persisted.sound_volume = sanitize_volume(persisted.sound_volume);
+    persisted.webhook_port = sanitize_port(persisted.webhook_port);
 
     let json = serde_json::to_string_pretty(&persisted)
         .map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err))?;
@@ -58,7 +68,7 @@ pub fn save_settings_to_path(path: &Path, settings: &AppSettings) -> io::Result<
 mod tests {
     use super::*;
     use crate::models::{
-        AppLanguage, GravityPreset, PlaceableKind, TriggerHotkey, WindowMotionMode,
+        AppLanguage, GravityPreset, PlaceableKind, SoundMode, TriggerHotkey, WindowMotionMode,
     };
     use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -86,8 +96,12 @@ mod tests {
             window_motion: WindowMotionMode::Inertia,
             sound_enabled: false,
             sound_volume: 0.42,
+            sound_mode: SoundMode::Musical,
             placement_mode: true,
             show_window_guides: false,
+            auto_slow_mo: false,
+            webhook_enabled: false,
+            webhook_port: 47900,
             trigger_hotkey: TriggerHotkey::CommandOption,
             language: AppLanguage::Ko,
         };
@@ -100,8 +114,12 @@ mod tests {
         assert_eq!(loaded.window_motion, WindowMotionMode::Inertia);
         assert!(!loaded.sound_enabled);
         assert!((loaded.sound_volume - 0.42).abs() < 0.001);
+        assert_eq!(loaded.sound_mode, SoundMode::Musical);
         assert!(!loaded.placement_mode);
         assert!(!loaded.show_window_guides);
+        assert!(!loaded.auto_slow_mo);
+        assert!(!loaded.webhook_enabled);
+        assert_eq!(loaded.webhook_port, 47900);
         assert_eq!(loaded.trigger_hotkey, TriggerHotkey::CommandOption);
         assert_eq!(loaded.language, AppLanguage::Ko);
 

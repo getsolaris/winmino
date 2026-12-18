@@ -1,0 +1,144 @@
+<p align="center">
+  <img src="./assets/readme-banner.jpg" alt="Winmino — Desktop Window Dominoes" width="100%" />
+</p>
+
+<h1 align="center">Winmino</h1>
+
+<p align="center">
+  <strong>Desktop Window Dominoes</strong> — Place 2D physics dominoes and Rube Goldberg gadgets directly on top of your open desktop windows and watch them cascade across your screen.
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Tauri-2.x-24C8DB?style=flat-square&logo=tauri&logoColor=white" alt="Tauri 2" />
+  <img src="https://img.shields.io/badge/Rust-Rapier2D-DEA584?style=flat-square&logo=rust&logoColor=black" alt="Rust + Rapier2D" />
+  <img src="https://img.shields.io/badge/TypeScript-Vite-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript + Vite" />
+  <img src="https://img.shields.io/badge/macOS-Primary-111827?style=flat-square&logo=apple&logoColor=white" alt="macOS" />
+</p>
+
+---
+
+## Features
+
+- **Live Window Ledge Detection** — Tracks open desktop windows in real time (with Z-order clipping) so dominoes and gadgets snap cleanly onto visible window top edges and the screen floor.
+- **3 Domino Types**
+  - **Classic** — Balanced ivory dominoes for standard chain reactions.
+  - **Heavy Steel** — High-density, high-momentum tiles that knock through heavy setups.
+  - **Light** — Lightweight, bouncy tiles for fast cascades.
+- **4 Physics Gadgets (Rube Goldberg)**
+  - **Marble** — Rolls along window ledges and launches off edges in parabolic arcs.
+  - **Ramp** — Bridges gaps between windows or accelerates marbles down inclines.
+  - **Trampoline** — High-restitution spring pad that bounces falling items onto higher or adjacent windows.
+  - **Seesaw** — Pivoting lever joint that launches objects on the opposite side on impact.
+- **Physics & Window Controls**
+  - Gravity & speed presets: **Earth (1G)**, **Moon (0.2G)**, and **Slow Motion (0.35x)**.
+  - Window motion reaction: **Attach** (items move with dragged windows) or **Inertia** (moving windows impart momentum).
+  - **Replay** — Instant snapshot restore to reset every domino and gadget back to its starting pose.
+- **Native Menubar Experience**
+  - Animated menubar tray icon reflecting idle, placement, and falling states, kept templated on macOS to match light/dark menu bars.
+  - Compact native-style popover with live light/dark system appearance sync, JSON-based English (default) / Korean localization, persistent settings, and procedural Web Audio clack/impact sounds.
+
+---
+
+## Controls & Shortcuts
+
+| Action | Default Input |
+| --- | --- |
+| Place domino / gadget | Hold `⌃⌥` (`Control + Option`) + Left-click / Drag |
+| Push / knock over | Hold trigger key + Right-click Drag |
+| Erase items | Hold `⇧` (`Shift`) while interactive (`⌥` when using `⌃⇧` trigger) |
+| Flip direction (Marble / Ramp / Trampoline) | Press `R` or scroll mouse wheel while interactive |
+| Toggle persistent placement mode | `⌘⇧D` |
+| Replay (restore snapshot) | `⌘⇧R` |
+| Clear all items | `⌘⇧C` |
+
+> The placement trigger hotkey can be customized in the menubar popover (`⌃⌥`, `⌥`, `⌃⇧`, `⌘⌥`, or `⌘⇧D` toggle-only) and is persisted automatically.
+
+---
+
+## Getting Started
+
+### Prerequisites
+
+- [Node.js](https://nodejs.org/) & [pnpm](https://pnpm.io/)
+- [Rust toolchain](https://www.rust-lang.org/tools/install) (Edition 2021)
+- Platform prerequisites for [Tauri 2](https://v2.tauri.app/start/prerequisites/) (Xcode Command Line Tools on macOS)
+
+### Development
+
+```bash
+# Install frontend dependencies
+pnpm install
+
+# Run the desktop app in development mode
+pnpm tauri dev
+```
+
+### Build & Test
+
+```bash
+# Type-check & build frontend assets
+pnpm build
+
+# Run Rust physics & model unit tests
+cargo test --manifest-path src-tauri/Cargo.toml
+
+# Build local unsigned desktop bundle (without updater signing key)
+pnpm tauri:build:local
+
+# Bump version, create release tag, and publish via GitHub Releases (see docs/RELEASE.md)
+pnpm release 0.2.0
+```
+
+---
+
+## Project Structure
+
+```text
+winmino/
+├── AGENTS.md               # Agent constitution & governance signposts
+├── .github/workflows/      # GitHub Actions CI (ci.yml) & Release (release.yml)
+├── index.html              # Transparent click-through overlay entry & HUD
+├── popover.html            # Native-style menubar popover markup
+├── assets/                 # App icon master & GitHub README banner
+├── scripts/
+│   └── release.mjs         # SemVer version sync & git release tag helper
+├── docs/
+│   ├── STATUS.md           # Health baseline, blockers, milestones & delete-zone
+│   ├── DECISIONS.md        # Durable architecture/design decisions & removals
+│   └── RELEASE.md          # GitHub Releases & auto-updater setup guide
+├── src/                    # Frontend overlay canvas, audio synth, popover UI
+│   ├── overlay.ts          # 2D Canvas renderer, ghost/trajectory previews, input
+│   ├── popover.ts          # Menubar popover controls & IPC bindings
+│   ├── updater.ts          # In-app auto-update check, download progress, relaunch
+│   ├── popover.css         # System light/dark native macOS popover styles
+│   ├── i18n.ts             # JSON locale loader & DOM translation helpers
+│   ├── theme.ts            # Live OS light/dark theme sync (Tauri + matchMedia)
+│   ├── locales/            # Bundled UI translation JSON files (en.json, ko.json)
+│   ├── audio.ts            # Procedural Web Audio impact & placement sounds
+│   └── types.ts            # Shared TypeScript IPC & placeable specs
+└── src-tauri/              # Rust backend & Tauri v2 host
+    ├── tauri.conf.json     # Overlay & popover window config
+    ├── icons/              # macOS (.icns), Windows (.ico), PNG app icons
+    └── src/
+        ├── lib.rs          # Tauri commands, global shortcuts, 60fps loop
+        ├── models.rs       # Shared serde types, hotkeys, PlaceableKind specs
+        ├── physics.rs      # Rapier2D world, gadgets, snapshot/replay
+        ├── window_tracker.rs # Z-order ledge clipping & velocity tracking
+        ├── tray.rs         # Animated menubar tray icon & popover anchor
+        ├── settings.rs     # Persistent JSON settings store
+        └── platform/       # macOS (CoreGraphics) & Windows (DWM) providers
+```
+
+## Navigation & Verification Map
+
+| Need | Canonical Location | Verify With |
+| --- | --- | --- |
+| Modify physics, gadgets, or replay | `src-tauri/src/physics.rs`, `src-tauri/src/models.rs` | `cargo test --manifest-path src-tauri/Cargo.toml` |
+| Change trigger hotkeys or settings persistence | `src-tauri/src/models.rs`, `src-tauri/src/settings.rs`, `src-tauri/src/lib.rs`, `src-tauri/src/platform/` | `cargo test --manifest-path src-tauri/Cargo.toml` |
+| Adjust window ledge detection / Z-order clipping | `src-tauri/src/window_tracker.rs`, `src-tauri/src/platform/` | `cargo test --manifest-path src-tauri/Cargo.toml` |
+| Update overlay rendering, HUD, or trajectory preview | `src/overlay.ts`, `index.html`, `src/types.ts` | `npx tsc --noEmit && pnpm build` |
+| Update procedural Web Audio sounds | `src/audio.ts` | `npx tsc --noEmit && pnpm build` |
+| Update menubar popover UI, i18n, theme sync, or tray icon | `popover.html`, `src/popover.css`, `src/popover.ts`, `src/i18n.ts`, `src/theme.ts`, `src/locales/`, `src-tauri/src/tray.rs`, `src-tauri/tauri.conf.json` | `npx tsc --noEmit && pnpm build` |
+| Configure releases, GitHub Actions, or in-app auto-updater | `.github/workflows/release.yml`, `.github/workflows/ci.yml`, `scripts/release.mjs`, `src/updater.ts`, `docs/RELEASE.md`, `src-tauri/tauri.conf.json` | `pnpm release 0.2.0 --dry-run` & `cargo test --manifest-path src-tauri/Cargo.toml` |
+| Check current health, blockers, or delete-zone | `docs/STATUS.md` | Compare claims against `cargo test`, `clippy`, `pnpm build` |
+| Review past design decisions & removals | `docs/DECISIONS.md` | Cross-check referenced source files |

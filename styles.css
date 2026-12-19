@@ -279,7 +279,6 @@ pre,
 }
 
 .hero-lead code,
-.reel-caption code,
 .hook-copy code {
   font-size: 0.87em;
   padding: 1px 6px;
@@ -435,28 +434,6 @@ pre,
 
 .reel-btn:active {
   transform: scale(0.96);
-}
-
-.reel-caption {
-  margin-top: 12px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px 20px;
-  font-size: 13px;
-  color: var(--ink-3);
-}
-
-.reel-caption a {
-  color: var(--ink-2);
-  white-space: nowrap;
-  transition-property: color;
-  transition-duration: 140ms;
-}
-
-.reel-caption a:hover {
-  color: var(--ink);
 }
 
 /* Band Sections */

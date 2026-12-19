@@ -19,9 +19,6 @@
       "hero.allPlatforms": "Intel Mac & Windows",
       "reel.soundOn": "Sound",
       "reel.soundOff": "Mute",
-      "reel.caption":
-        "Captured live on macOS — 4 real windows, Rapier2D physics at 60fps, instant <code>⌘⇧R</code> Replay, and <code>Inertia</code> window drag.",
-      "reel.raw": "1080p MP4 ↗",
       "sandbox.title": "Try it on two mock windows",
       "sandbox.desc":
         "Click a domino to tip it, click a window’s top edge to place more, or <strong>drag the upper window’s titlebar</strong> to shove dominoes with Inertia.",
@@ -100,8 +97,6 @@
       "keys.replay": "Replay snapshot",
       "keys.clear": "Clear all",
       "dl.title": "Download",
-      "dl.desc":
-        "Native Tauri 2 + Rust binaries (~3–7 MB) with built-in auto-updates. macOS builds are signed and notarized with Apple Developer ID.",
       "dl.releases": "All releases & notes on GitHub ↗",
       "dl.macArm": "macOS · Apple Silicon",
       "dl.macIntel": "macOS · Intel",
@@ -126,9 +121,6 @@
       "hero.allPlatforms": "Intel Mac · Windows",
       "reel.soundOn": "소리",
       "reel.soundOff": "음소거",
-      "reel.caption":
-        "macOS 실사용 녹화 — 실제 창 4개 위 60fps Rapier2D 물리, <code>⌘⇧R</code> 즉시 리플레이, <code>Inertia</code> 창 드래그.",
-      "reel.raw": "1080p 원본 MP4 ↗",
       "sandbox.title": "두 개의 창 위에서 바로 굴려보기",
       "sandbox.desc":
         "도미노를 클릭해 쓰러뜨리거나, 창 상단 빈 곳에 새 도미노를 세워보세요. <strong>위쪽 창 제목바를 좌우로 툭 드래그</strong>하면 관성(Inertia)으로 도미노를 밀어낼 수 있습니다.",
@@ -207,8 +199,6 @@
       "keys.replay": "리플레이 (복원)",
       "keys.clear": "모두 비우기",
       "dl.title": "다운로드",
-      "dl.desc":
-        "Electron 없이 가벼운 Tauri 2 + Rust 네이티브 바이너리(~3~7 MB)이며 앱 내 자동 업데이트를 지원합니다. macOS 빌드는 Apple Developer ID 서명·공증이 완료되어 있습니다.",
       "dl.releases": "GitHub 전체 릴리즈 및 변경 이력 ↗",
       "dl.macArm": "macOS · Apple Silicon",
       "dl.macIntel": "macOS · Intel",
